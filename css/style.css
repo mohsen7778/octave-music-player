@@ -767,12 +767,18 @@ body.is-playing .eq-bars span:nth-child(3) { animation: eq-dance 0.84s ease-in-o
     margin-bottom: 16px;
 }
 
+#view-search .page-header {
+    border-bottom: none;
+    padding-bottom: 10px;
+}
+
 .search-bar-wrap {
     position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 18px;
+    margin-bottom: 0;
+    padding-bottom: 4px;
     border-bottom: 1px solid var(--rule-strong);
     transition: border-color 0.18s ease;
 }
