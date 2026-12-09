@@ -848,13 +848,31 @@ window.playTrackByIndex = async (index, autoplay = true) => {
         }
     }
 
-    // PATH B: Resolve YouTube videoId fast in parallel if track came from iTunes/metadata
-    if (!track.videoId && typeof window.resolveVideoIdForTrack === 'function') {
+    // PATH B: Resolve direct 320kbps audio stream OR YouTube videoId in parallel
+    if (!track.streamUrl && !track.videoId && typeof window.resolveVideoIdForTrack === 'function') {
         await window.resolveVideoIdForTrack(track);
         if (token !== playSequenceToken) return;
-        if (track.videoId) {
+        if (track.streamUrl || track.videoId) {
             updateStageUI(track);
             window.saveCache();
+        }
+    }
+
+    // PATH B2: If resolver found a direct 320kbps stream URL, play natively in Chrome background!
+    if (track.streamUrl) {
+        window.OCTAVE.engineMode = 'direct';
+        setEngineReadout('DIRECT AUDIO • CHROME BG');
+        try {
+            audioEl.removeAttribute('crossorigin');
+            audioEl.src = track.streamUrl;
+            audioEl.volume = window.OCTAVE.muted ? 0 : window.OCTAVE.volume;
+            await audioEl.play();
+            window.OCTAVE.isTransitioning = false;
+            window.setStatusBanner(`Playing: ${track.author} — ${track.title}`);
+            preloadNextTrackStream();
+            return;
+        } catch (err) {
+            track.streamUrl = null;
         }
     }
 
@@ -886,9 +904,13 @@ window.playTrack = (track) => {
         (t.title && track.title && t.title.toLowerCase() === track.title.toLowerCase() && t.author === track.author)
     );
     if (existIdx >= 0) {
+        const existing = window.OCTAVE.queue[existIdx];
+        if (!existing.streamUrl && track.streamUrl) existing.streamUrl = track.streamUrl;
+        if (!existing.videoId && track.videoId) existing.videoId = track.videoId;
+        if (!existing.thumb && track.thumb) existing.thumb = track.thumb;
         window.playTrackByIndex(existIdx, true);
     } else {
-        window.OCTAVE.queue.push(track);
+        window.OCTAVE.queue.push({ ...track });
         window.playTrackByIndex(window.OCTAVE.queue.length - 1, true);
     }
 };
