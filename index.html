@@ -2,354 +2,305 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Octave | Premium Audio</title>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>OCTAVE // AUDIO CONSOLE</title>
+
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#0a0b0e">
+    <meta name="theme-color" content="#1a1a17">
     <link rel="apple-touch-icon" href="logo.png">
-    
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+    <div class="octave-shell" id="octave-shell">
 
-    <div id="splash-screen" class="splash-screen">
-        <img src="logo.png" alt="Octave Logo" class="splash-logo" onerror="this.style.display='none'">
-        <p class="splash-text">"Free music subscription was promised to you 3000 years ago..."</p>
-    </div>
-
-    <div class="mobile-app">
-        
-        <main class="main-content scroll-y" id="dynamic-view">
-            <header class="app-header">
-                <div class="greeting">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <img src="logo.png" alt="Logo" style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: var(--shadow-soft);" onerror="this.style.display='none'">
-                        <h1 id="time-greeting" style="margin: 0; line-height: 44px; font-size: 24px;">Good evening</h1>
-                    </div>
-                    <div class="header-actions">
-                        <button class="icon-btn" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
-                    </div>
+        <!-- LEFT ARCHITECTURAL PANE (7 COLS DESKTOP / TOP STACK MOBILE) -->
+        <section class="pane-stage" aria-label="Now Playing Deck">
+            <header class="pane-topbar">
+                <div class="topbar-left">
+                    <span class="mono-label text-primary">OCTAVE // 01</span>
+                    <span class="mono-sep">/</span>
+                    <span class="mono-label" id="engine-status-readout">DAC-01 // DIRECT AUDIO</span>
                 </div>
-                <div class="filter-chips scroll-x">
-                    <div class="chip active">All</div>
-                    <div class="chip">Music</div>
-                    <div class="chip">Podcasts</div>
+                <div class="topbar-right">
+                    <button type="button" class="pill-btn" id="btn-surprise-me" title="Genrenator Discovery Mix">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
+                        <span>SURPRISE ME</span>
+                    </button>
+                    <button type="button" class="pill-btn" id="btn-autodj" title="Auto-DJ Taste Engine">
+                        <span>AUTO-DJ</span>
+                    </button>
+                    <button type="button" class="pill-btn" id="btn-local-files" title="Load Local FLAC/MP3/WAV">
+                        <span>LOCAL</span>
+                    </button>
+                    <input type="file" id="local-audio-input" accept="audio/*" multiple hidden>
+                    <button type="button" class="pill-btn" id="btn-vault-open" title="Vault & System">
+                        <span>SYS</span>
+                    </button>
                 </div>
             </header>
 
-            <section class="content-section">
-                <h2 class="section-title">Recently Played</h2>
-                <div class="horizontal-scroll scroll-x" id="home-recent-grid">
-                    <div style="color: var(--text-secondary); font-size: 13px; padding-bottom: 20px;">Play some tracks to build your history...</div>
-                </div>
-            </section>
-
-            <section class="content-section" id="trending-section">
-                <h2 class="section-title">Global Top 50 Trending <i class="fa-solid fa-fire" style="color: #ff5000; font-size: 16px; margin-left: 4px;"></i></h2>
-                <div class="horizontal-scroll scroll-x" id="home-trending-grid">
-                    <div style="color: var(--text-secondary); font-size: 13px; padding-bottom: 20px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading charts...</div>
-                </div>
-            </section>
-
-            <section class="content-section" id="recommended-section">
-                <h2 class="section-title">Recommended For You</h2>
-                <div class="horizontal-scroll scroll-x" id="home-recs-grid">
-                    <div style="color: var(--text-secondary); font-size: 13px; padding-bottom: 20px;"><i class="fa-solid fa-spinner fa-spin"></i> Finding your vibe...</div>
-                </div>
-            </section>
-
-            <section class="content-section">
-                <div style="display: flex; justify-content: space-between; align-items: center; padding-right: 20px; margin-bottom: 16px;">
-                    <h2 class="section-title" style="margin-bottom: 0;">Your Heavy Duty Mixes</h2>
-                    <div style="display: flex; gap: 8px;">
-                        <button class="icon-btn" id="open-ai-mix" style="color: var(--accent);"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
-                        <button class="icon-btn" id="open-create-playlist"><i class="fa-solid fa-plus"></i></button>
-                    </div>
-                </div>
-                <div class="vertical-list" id="home-playlists"></div>
-            </section>
-            <div class="bottom-spacer"></div>
-        </main>
-
-        <div class="mini-player glass-panel">
-            <div class="progress-bar-mini" id="mini-progress" style="width: 0%;"></div>
-            <div class="mini-inner">
-                <div class="mini-art" id="mini-art-el"></div>
-                <div class="mini-info">
-                    <div class="mini-title" id="mini-title-el">Nothing Playing</div>
-                    <div class="mini-artist" id="mini-artist-el">Select a track</div>
-                </div>
-                <div class="mini-controls">
-                    <button class="icon-btn" id="mini-like-btn"><i class="fa-regular fa-heart"></i></button>
-                    <button class="icon-btn play-btn-mini"><i class="fa-solid fa-play"></i></button>
-                </div>
-            </div>
-        </div>
-
-        <div id="full-player" class="full-player-overlay">
-            <div class="fp-header">
-                <button class="icon-btn" id="close-fp"><i class="fa-solid fa-chevron-down"></i></button>
-                <span class="fp-header-title">Now Playing</span>
-                <button class="icon-btn" id="fp-options"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-            </div>
-            
-            <div class="fp-art-container">
-                <img id="fp-art" src="" alt="Album Art">
-            </div>
-            
-            <div class="fp-info-row">
-                <div class="fp-meta">
-                    <h2 id="fp-title">Nothing Playing</h2>
-                    <p id="fp-artist" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); text-decoration: underline dashed;">Select a track</p>
-                </div>
-                <button class="icon-btn" id="fp-like"><i class="fa-regular fa-heart"></i></button>
-            </div>
-
-            <div class="fp-actions-grid">
-                <button class="icon-btn" id="fp-lyrics-btn"><i class="fa-solid fa-align-left"></i> Lyrics</button>
-                <button class="icon-btn" id="fp-share-btn"><i class="fa-solid fa-share-nodes"></i> Share</button>
-                <button class="icon-btn" id="fp-queue-btn"><i class="fa-solid fa-list-ol"></i> Up Next</button>
-            </div>
-
-            <div class="fp-progress-section">
-                <div class="fp-progress-bar" id="fp-progress-container">
-                    <div class="fp-progress-fill" id="fp-progress-fill" style="width: 0%;"></div>
-                </div>
-                <div class="fp-time-row">
-                    <span id="fp-time-current">0:00</span>
-                    <span id="fp-time-total">0:00</span>
-                </div>
-            </div>
-            
-            <div class="fp-controls">
-                <button class="icon-btn sm" id="fp-prev"><i class="fa-solid fa-backward-step"></i></button>
-                <button class="play-btn-huge" id="fp-play"><i class="fa-solid fa-play"></i></button>
-                <button class="icon-btn sm" id="fp-next"><i class="fa-solid fa-forward-step"></i></button>
-            </div>
-
-            <div id="fp-overlay-panel" class="full-overlay-panel">
-                <div class="panel-header">
-                    <h2 id="fp-overlay-title">Title</h2>
-                    <button class="icon-btn" id="close-fp-overlay"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div id="fp-overlay-content" class="scroll-y" style="flex: 1; padding-bottom: 20px;"></div>
-            </div>
-        </div>
-
-        <nav class="bottom-nav glass-panel">
-            <div class="nav-item active" data-tab="home"><i class="fa-solid fa-house"></i><span>Home</span></div>
-            <div class="nav-item" data-tab="search"><i class="fa-solid fa-magnifying-glass"></i><span>Search</span></div>
-            <div class="nav-item" data-tab="library"><i class="fa-solid fa-layer-group"></i><span>Library</span></div>
-            <div class="nav-item" data-tab="premium"><i class="fa-solid fa-crown"></i><span>Premium</span></div>
-        </nav>
-
-        <div class="drawer-backdrop" id="menu-backdrop"></div>
-        <div class="side-drawer" id="side-menu">
-            <div class="drawer-header">
-                <h2>Settings</h2>
-                <button class="icon-btn" id="close-menu"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="drawer-links">
-                <div class="drawer-item" id="export-vault-btn"><i class="fa-solid fa-download"></i> Backup Vault</div>
-                <div class="drawer-item" id="import-vault-btn"><i class="fa-solid fa-upload"></i> Restore Vault</div>
-                <input type="file" id="import-vault-input" style="display:none" accept=".json">
-                <div class="drawer-item" id="open-routing-settings"><i class="fa-solid fa-paper-plane"></i> Routing & Telegram</div>
-                <div style="height: 1px; background: var(--glass-border); margin: 10px 0;"></div>
-                <div class="drawer-item" data-page="terms.html"><i class="fa-solid fa-scale-balanced"></i> Terms & Conditions</div>
-                <div class="drawer-item" data-page="contact.html"><i class="fa-brands fa-instagram"></i> Contact Support</div>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="install-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <div style="font-size: 40px; color: var(--accent); margin-bottom: 16px; text-align: center;"><i class="fa-solid fa-download"></i></div>
-                <h3 style="text-align: center; margin-bottom: 12px;">Install Octave</h3>
-                <p style="color: var(--text-secondary); font-size: 14px; text-align: center; margin-bottom: 24px; line-height: 1.5;">Add Octave to your home screen for the full heavy-duty app experience, instant offline boot, and zero browser UI.</p>
-                <div class="modal-actions">
-                    <button class="btn-secondary" id="close-install">Not Now</button>
-                    <button class="btn-primary" id="confirm-install" style="color: var(--bg-deep);">Install App</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="brave-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <div style="font-size: 40px; color: #ff5000; margin-bottom: 16px; text-align: center;"><i class="fa-brands fa-brave"></i></div>
-                <h3 style="text-align: center; margin-bottom: 12px;">Use Brave Browser</h3>
-                <p style="color: var(--text-secondary); font-size: 14px; text-align: center; margin-bottom: 24px; line-height: 1.5;">For the ultimate heavy-duty experience with unkillable background play and zero ads, we strictly recommend launching Octave in Brave Browser.</p>
-                <div class="modal-actions">
-                    <button class="btn-secondary" id="close-brave">Maybe Later</button>
-                    <a href="https://play.google.com/store/apps/details?id=com.brave.browser" target="_blank" class="btn-primary" id="get-brave" style="color: var(--bg-deep); text-decoration: none;">Get Brave</a>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="timer-modal">
-            <div class="modal-content glass-panel shadow-heavy" style="text-align: center;">
-                <h3 style="margin-bottom: 16px;">Sleep Timer</h3>
-                <div class="vertical-list">
-                    <div class="drawer-item" style="justify-content: center;" onclick="window.setSleepTimer(15)">15 Minutes</div>
-                    <div class="drawer-item" style="justify-content: center;" onclick="window.setSleepTimer(30)">30 Minutes</div>
-                    <div class="drawer-item" style="justify-content: center;" onclick="window.setSleepTimer(60)">60 Minutes</div>
-                    <div class="drawer-item" style="justify-content: center; color: #ff4444;" onclick="window.setSleepTimer(0)">Turn Off Timer</div>
-                </div>
-                <button class="btn-secondary" style="margin-top: 16px; width: 100%;" id="close-timer">Cancel</button>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="playlist-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <h3 style="margin-bottom: 16px;">Create Playlist</h3>
-                <input type="text" id="playlist-name" class="modern-input" placeholder="Playlist Name (e.g. Gym Heavy)" autocomplete="off">
-                <div class="modal-actions" style="margin-top: 24px;">
-                    <button class="btn-secondary" id="close-playlist">Cancel</button>
-                    <button class="btn-primary" id="save-playlist" style="color: var(--bg-deep);">Create</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="track-options-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <div id="opt-track-info" style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--glass-border); padding-bottom: 16px;"></div>
-                <div class="vertical-list">
-                    <div class="drawer-item" id="opt-share-track"><i class="fa-solid fa-share-nodes"></i> <span>Share Track</span></div>
-                    <div class="drawer-item" id="opt-like-track"><i class="fa-regular fa-heart"></i> <span>Like Track</span></div>
-                    <div class="drawer-item" id="opt-add-playlist"><i class="fa-solid fa-list"></i> <span>Add to Playlist</span></div>
-                    <div class="drawer-item" id="opt-download-track"><i class="fa-solid fa-download"></i> <span>Download Track</span></div>
-                    <div class="drawer-item" id="opt-sleep-timer"><i class="fa-solid fa-clock"></i> <span>Sleep Timer</span></div>
-                </div>
-                <button class="btn-secondary" style="margin-top: 16px; width: 100%;" id="close-track-options">Cancel</button>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="select-playlist-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <h3 style="margin-bottom: 16px;">Select Playlist</h3>
-                <div class="vertical-list scroll-y" id="playlist-selection-list" style="max-height: 250px; margin-bottom: 16px;"></div>
-                <button class="btn-secondary" style="width: 100%;" id="close-select-playlist">Cancel</button>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="yt-import-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <h3 style="margin-bottom: 16px;">Import YouTube Playlist</h3>
-                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 16px;">Paste a public YouTube playlist URL. The algorithm will rip the tracks directly to your vault.</p>
-                <input type="text" id="yt-playlist-url" class="modern-input" placeholder="https://youtube.com/playlist?list=..." autocomplete="off">
-                <div class="modal-actions" style="margin-top: 24px;">
-                    <button class="btn-secondary" id="close-yt-import">Cancel</button>
-                    <button class="btn-primary" id="start-yt-import" style="color: var(--bg-deep);"><i class="fa-brands fa-youtube" style="margin-right: 6px;"></i> Import</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="ai-mix-modal">
-            <div class="modal-content glass-panel shadow-heavy">
-                <h3 style="margin-bottom: 16px;">AI Mix Generator</h3>
-                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 16px;">Describe your vibe (max 20 tracks).</p>
-                <input type="text" id="ai-prompt" class="modern-input" placeholder="e.g., Melodic Deep House for study" style="margin-bottom: 12px;">
-                <select id="ai-lang" class="modern-input" style="margin-bottom: 24px; appearance: none;">
-                    <option value="English">English</option>
-                    <option value="Hindi/Punjabi">Hindi/Punjabi</option>
-                    <option value="Spanish">Spanish</option>
-                    <option value="Korean">Korean</option>
-                </select>
-                <div class="modal-actions">
-                    <button class="btn-secondary" id="close-ai-mix">Cancel</button>
-                    <button class="btn-primary" id="generate-ai-mix" style="color: var(--bg-deep);">Generate Mix</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="routing-panel" class="full-overlay-panel">
-            <div class="panel-header">
-                <h2>Download Routing</h2>
-                <button class="icon-btn" id="close-routing-panel"><i class="fa-solid fa-chevron-down"></i></button>
-            </div>
-            <div class="scroll-y" style="padding: 20px; padding-bottom: 100px;">
-                
-                <div class="glass-panel" style="padding: 16px; margin-bottom: 24px; border-radius: 12px; border: 1px solid var(--glass-border);">
-                    <h3 style="margin-bottom: 12px; color: var(--accent); font-size: 16px;"><i class="fa-brands fa-telegram"></i> Step 1: Create Your Bot</h3>
-                    <ol style="color: var(--text-secondary); font-size: 14px; margin-left: 16px; line-height: 1.6; padding-left: 8px;">
-                        <li style="margin-bottom: 6px;">Open <a href="https://t.me/botfather" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: bold;">@BotFather</a> in Telegram.</li>
-                        <li style="margin-bottom: 6px;">Send the command <code style="background: var(--bg-deep); padding: 2px 6px; border-radius: 4px;">/newbot</code> and pick a name.</li>
-                        <li style="margin-bottom: 6px;">Copy the <b>HTTP API Token</b> he gives you.</li>
-                        <li style="margin-bottom: 6px; color: #ff5000;"><b>CRITICAL:</b> Search for your new bot in Telegram and press <b>Start</b>.</li>
-                    </ol>
-                </div>
-
-                <div style="margin-bottom: 24px;">
-                    <label style="font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; display: block;">Bot Token</label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="text" id="tg-bot-token" class="modern-input" placeholder="Paste Token here..." autocomplete="off">
-                        <button class="btn-secondary" id="paste-tg-token" style="padding: 0 16px;"><i class="fa-solid fa-paste"></i></button>
-                    </div>
-                </div>
-
-                <div style="margin-bottom: 32px;">
-                    <label style="font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; display: block;">Your Chat ID (Auto-captured or Manual)</label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="text" id="tg-chat-id" class="modern-input" placeholder="e.g. 7746909110" autocomplete="off">
-                        <button class="btn-secondary" id="fetch-chat-id" style="padding: 0 16px; white-space: nowrap;"><i class="fa-solid fa-radar"></i> Auto-Find</button>
-                    </div>
-                    <div style="font-size: 12px; color: var(--text-secondary); margin-top: 8px; line-height: 1.5;">If Auto-Find fails, grab your ID instantly from <a href="https://t.me/userinfobot" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: bold;">@userinfobot</a> and type it here.</div>
-                </div>
-
-                <h3 style="margin-bottom: 12px; font-size: 16px;">Step 2: Choose Destination</h3>
-                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px;">
-                    <div class="route-card active" data-val="local">
-                        <i class="fa-solid fa-mobile-screen"></i>
-                        <div>
-                            <div class="rc-title">Device Storage Only</div>
-                            <div class="rc-sub">Saves directly to your phone/PC</div>
+            <div class="stage-body">
+                <div class="stage-grid">
+                    <div class="artwork-column">
+                        <div class="artwork-frame" id="stage-art-frame">
+                            <div class="artwork-svg-layer" id="stage-art-svg"></div>
+                            <img class="artwork-img-layer" id="stage-art-img" alt="Track sleeve artwork">
+                        </div>
+                        <div class="artwork-meta-strip">
+                            <span class="mono-label" id="stage-codec">24-BIT / 96KHZ FLAC</span>
+                            <span class="mono-label" id="stage-bitrate">1912 KBPS • STEREO</span>
                         </div>
                     </div>
-                    <div class="route-card" data-val="telegram">
-                        <i class="fa-brands fa-telegram"></i>
-                        <div>
-                            <div class="rc-title">Telegram Bot Only</div>
-                            <div class="rc-sub">Fires MP3s cleanly into your Bot chat</div>
+
+                    <div class="track-column">
+                        <div class="track-eyebrow">
+                            <span class="mono-label" id="stage-index-label">TRK 01 / 10</span>
+                            <span class="mono-label" id="stage-source-tag">CATALOG // LOCAL</span>
                         </div>
-                    </div>
-                    <div class="route-card" data-val="both">
-                        <i class="fa-solid fa-arrows-split-up-and-left"></i>
-                        <div>
-                            <div class="rc-title">Dual Delivery</div>
-                            <div class="rc-sub">Saves to Device + Sends to Telegram</div>
+
+                        <h1 class="display-title" id="stage-title">Articulation</h1>
+                        <p class="display-subtitle" id="stage-artist">Rival Consoles</p>
+                        <p class="mono-label track-album-line" id="stage-album">ARTICULATION • 2020</p>
+
+                        <div class="telemetry-row" id="stage-telemetry">
+                            <div class="telemetry-cell">
+                                <span class="mono-label text-muted">BPM</span>
+                                <span class="mono-value" id="tel-bpm">124</span>
+                            </div>
+                            <div class="telemetry-cell">
+                                <span class="mono-label text-muted">KEY</span>
+                                <span class="mono-value" id="tel-key">C MIN</span>
+                            </div>
+                            <div class="telemetry-cell">
+                                <span class="mono-label text-muted">ENERGY</span>
+                                <span class="mono-value" id="tel-energy">0.72</span>
+                            </div>
+                            <div class="telemetry-cell">
+                                <span class="mono-label text-muted">MODE</span>
+                                <span class="mono-value" id="tel-bg-mode">CHROME BG</span>
+                            </div>
+                        </div>
+
+                        <div class="stage-actions">
+                            <button type="button" class="pill-btn" id="btn-like-track" aria-pressed="false">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 20.5 4.8 13.3a5 5 0 0 1 7.2-7 5 5 0 0 1 7.2 7L12 20.5Z"/></svg>
+                                <span id="btn-like-label">SAVE</span>
+                            </button>
+                            <button type="button" class="pill-btn" id="btn-art-toggle" title="Toggle Swiss SVG / Cover Art">
+                                <span>SLEEVE // SVG</span>
+                            </button>
+                            <button type="button" class="pill-btn" id="btn-share-track">
+                                <span>SHARE</span>
+                            </button>
+                            <button type="button" class="pill-btn" id="btn-sleep-timer">
+                                <span id="sleep-timer-label">TIMER OFF</span>
+                            </button>
+                            <button type="button" class="pill-btn" id="btn-add-to-playlist">
+                                <span>+ PLAYLIST</span>
+                            </button>
+                        </div>
+
+                        <div class="status-banner mono-label" id="status-banner" aria-live="polite">
+                            READY // [SPACE] PLAY • [J/L] SEEK • [UP/DN] TRACK • [M] MUTE • [/] SEARCH
                         </div>
                     </div>
                 </div>
-
-                <div style="display: flex; gap: 12px;">
-                    <button class="btn-primary" id="save-routing" style="flex: 1; color: var(--bg-deep); font-size: 16px;"><i class="fa-solid fa-link"></i> Connect & Save</button>
-                    <button class="btn-secondary" id="clear-routing-cache" style="color: #ff4444; width: 60px;"><i class="fa-solid fa-trash"></i></button>
-                </div>
-
             </div>
-        </div>
+        </section>
 
+        <!-- RIGHT ARCHITECTURAL PANE (5 COLS DESKTOP / LOWER STACK MOBILE) -->
+        <aside class="pane-side" aria-label="Queue and Open API Explorer">
+            <header class="pane-topbar side-topbar">
+                <nav class="mode-tabs" role="tablist" aria-label="Console Views">
+                    <button type="button" class="pill-btn is-active" role="tab" aria-selected="true" data-panel="queue">QUEUE</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-panel="search">SEARCH</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-panel="radio">RADIO</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-panel="lyrics">LYRICS</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-panel="inspect">INSPECT</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-panel="library">VAULT</button>
+                </nav>
+                <div class="queue-summary mono-label" id="queue-summary">10 TRK • 55:18</div>
+            </header>
+
+            <!-- PANEL: QUEUE -->
+            <div class="side-panel is-active" id="panel-queue" role="tabpanel">
+                <div class="queue-table-head">
+                    <span class="mono-label q-col-idx">#</span>
+                    <span class="mono-label q-col-title">TITLE</span>
+                    <span class="mono-label q-col-artist">ARTIST</span>
+                    <span class="mono-label q-col-fmt">FMT</span>
+                    <span class="mono-label q-col-dur">TIME</span>
+                </div>
+                <div class="queue-list" id="queue-list" role="listbox" aria-label="Playback Queue"></div>
+            </div>
+
+            <!-- PANEL: SEARCH (AUDIUS + FMA + OPENVERSE + YT + ITUNES) -->
+            <div class="side-panel" id="panel-search" role="tabpanel" hidden>
+                <div class="panel-toolbar">
+                    <div class="search-field-wrap">
+                        <input type="search" id="search-input" class="mono-input" placeholder="QUERY TRACK, ARTIST, OR GENRE [/]" autocomplete="off">
+                        <button type="button" class="pill-btn" id="btn-search-go">RUN</button>
+                    </div>
+                    <div class="filter-row">
+                        <button type="button" class="pill-btn is-active" data-search-src="all">ALL OPEN</button>
+                        <button type="button" class="pill-btn" data-search-src="audius">AUDIUS</button>
+                        <button type="button" class="pill-btn" data-search-src="fma">ARCHIVE FMA</button>
+                        <button type="button" class="pill-btn" data-search-src="openverse">OPENVERSE</button>
+                        <button type="button" class="pill-btn" data-search-src="youtube">YT DIRECT</button>
+                    </div>
+                </div>
+                <div class="panel-scroll" id="search-results">
+                    <div class="empty-readout mono-label">ENTER QUERY TO SEARCH AUDIUS, ARCHIVE.ORG FMA, OPENVERSE CC, AND DIRECT STREAMS.</div>
+                </div>
+            </div>
+
+            <!-- PANEL: LIVE RADIO & SPOKEN WORD (SOMAFM + KEXP + NTS + RADIO BROWSER + LIBRIVOX) -->
+            <div class="side-panel" id="panel-radio" role="tabpanel" hidden>
+                <div class="panel-toolbar">
+                    <div class="filter-row">
+                        <button type="button" class="pill-btn is-active" data-radio-src="somafm">SOMAFM</button>
+                        <button type="button" class="pill-btn" data-radio-src="nts">NTS LIVE</button>
+                        <button type="button" class="pill-btn" data-radio-src="kexp">KEXP PLAYS</button>
+                        <button type="button" class="pill-btn" data-radio-src="radiobrowser">RADIO BROWSER</button>
+                        <button type="button" class="pill-btn" data-radio-src="librivox">LIBRIVOX</button>
+                    </div>
+                </div>
+                <div class="panel-scroll" id="radio-results">
+                    <div class="empty-readout mono-label">SELECT A CURATED OPEN STREAM DIRECTORY.</div>
+                </div>
+            </div>
+
+            <!-- PANEL: SYNCED LYRICS + LINGVA TRANSLATE -->
+            <div class="side-panel" id="panel-lyrics" role="tabpanel" hidden>
+                <div class="panel-toolbar">
+                    <div class="filter-row">
+                        <span class="mono-label text-muted">TRANSLATE // LINGVA:</span>
+                        <button type="button" class="pill-btn is-active" data-lrc-lang="orig">ORIG</button>
+                        <button type="button" class="pill-btn" data-lrc-lang="en">EN</button>
+                        <button type="button" class="pill-btn" data-lrc-lang="es">ES</button>
+                        <button type="button" class="pill-btn" data-lrc-lang="fr">FR</button>
+                        <button type="button" class="pill-btn" data-lrc-lang="de">DE</button>
+                        <button type="button" class="pill-btn" data-lrc-lang="ja">JA</button>
+                    </div>
+                </div>
+                <div class="panel-scroll lyrics-body" id="lyrics-results">
+                    <div class="empty-readout mono-label">LOAD A TRACK TO QUERY LRCLIB / LYRICA / LYR-OVH.</div>
+                </div>
+            </div>
+
+            <!-- PANEL: DEEP INSPECTOR (MUSICBRAINZ + CRITIQUEBRAINZ + CHORDS API + TASTE GRAPH) -->
+            <div class="side-panel" id="panel-inspect" role="tabpanel" hidden>
+                <div class="panel-toolbar">
+                    <div class="filter-row">
+                        <button type="button" class="pill-btn is-active" data-inspect-tab="meta">MUSICBRAINZ + BIO</button>
+                        <button type="button" class="pill-btn" data-inspect-tab="chords">HARMONY + CHORDS</button>
+                        <button type="button" class="pill-btn" data-inspect-tab="taste">TASTE ENGINE</button>
+                    </div>
+                </div>
+                <div class="panel-scroll inspect-body" id="inspect-results">
+                    <div class="empty-readout mono-label">SELECT A TRACK TO INSPECT METADATA, REVIEWS, AND CHORDS.</div>
+                </div>
+            </div>
+
+            <!-- PANEL: VAULT (SAVED TRACKS, PLAYLISTS, BACKUP/RESTORE) -->
+            <div class="side-panel" id="panel-library" role="tabpanel" hidden>
+                <div class="panel-toolbar">
+                    <div class="filter-row">
+                        <button type="button" class="pill-btn is-active" data-vault-tab="saved">SAVED</button>
+                        <button type="button" class="pill-btn" data-vault-tab="playlists">PLAYLISTS</button>
+                        <button type="button" class="pill-btn" id="btn-new-playlist">+ NEW</button>
+                        <button type="button" class="pill-btn" id="btn-yt-import">YT LIST</button>
+                        <button type="button" class="pill-btn" id="btn-export-vault">EXPORT</button>
+                        <button type="button" class="pill-btn" id="btn-import-vault">IMPORT</button>
+                        <input type="file" id="import-vault-input" accept=".json" hidden>
+                    </div>
+                </div>
+                <div class="panel-scroll" id="vault-results"></div>
+            </div>
+        </aside>
+
+        <!-- BOTTOM DOCKED 88PX TRANSPORT DECK (3 SHARP CELLS) -->
+        <footer class="transport-deck" aria-label="Transport Controls">
+            <!-- CELL 1: SCRUBBER + TIMECODE -->
+            <div class="transport-cell cell-scrubber">
+                <div class="scrubber-meta">
+                    <span class="mono-time" id="time-current">00:00</span>
+                    <span class="mono-label text-muted" id="transport-track-mini">01 // ARTICULATION</span>
+                    <span class="mono-time" id="time-total">05:45</span>
+                </div>
+                <div class="scrubber-track" id="scrubber-track" role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="scrubber-fill" id="scrubber-fill"></div>
+                    <div class="scrubber-thumb" id="scrubber-thumb"></div>
+                </div>
+            </div>
+
+            <!-- CELL 2: PRIMARY TACTILE CONTROLS -->
+            <div class="transport-cell cell-controls">
+                <button type="button" class="pill-btn" id="btn-shuffle" aria-pressed="false" title="Shuffle">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                    <span class="ctrl-tag">SHF</span>
+                </button>
+                <button type="button" class="pill-btn" id="btn-prev" aria-label="Previous Track" title="Previous [ArrowUp]">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+                </button>
+                <button type="button" class="btn-play-primary" id="btn-play" aria-label="Play or Pause" title="Play/Pause [Space]">
+                    <svg id="play-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    <span class="mono-label" id="play-btn-label">PLAY</span>
+                </button>
+                <button type="button" class="pill-btn" id="btn-next" aria-label="Next Track" title="Next [ArrowDown]">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                </button>
+                <button type="button" class="pill-btn" id="btn-repeat" aria-pressed="false" title="Repeat Mode">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                    <span class="ctrl-tag" id="repeat-tag">OFF</span>
+                </button>
+            </div>
+
+            <!-- CELL 3: VOLUME + OUTPUT DEVICE -->
+            <div class="transport-cell cell-output">
+                <div class="volume-row">
+                    <button type="button" class="pill-btn btn-mute" id="btn-mute" aria-pressed="false" title="Mute [M]">
+                        <svg id="mute-icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                    </button>
+                    <div class="volume-track" id="volume-track" role="slider" tabindex="0" aria-label="Output volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="78">
+                        <div class="volume-fill" id="volume-fill" style="width: 78%;"></div>
+                        <div class="volume-thumb" id="volume-thumb" style="left: 78%;"></div>
+                    </div>
+                    <span class="mono-time volume-readout" id="volume-readout">-2.2 DB / 78%</span>
+                </div>
+                <div class="output-device mono-label" id="output-device-label">DAC-01 // LINE OUT</div>
+            </div>
+        </footer>
     </div>
+
+    <!-- MODAL: SYSTEM / PLAYLIST / YT IMPORT (SHARP 0PX ARCHITECTURAL DIALOG) -->
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-head">
+                <h2 class="mono-label text-primary" id="modal-title">SYSTEM</h2>
+                <button type="button" class="pill-btn" id="modal-close">CLOSE</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- PRIMARY HTML5 NATIVE AUDIO ELEMENT (CHROME BACKGROUND ENGINE) -->
+    <audio id="octave-audio" crossorigin="anonymous" preload="auto"></audio>
 
     <script src="js/identity.js"></script>
     <script src="js/graph.js"></script>
     <script src="js/algorithm.js"></script>
     <script src="js/player.js"></script>
     <script src="js/app.js"></script>
-    
+
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
-                    .then((registration) => {
-                        console.log('Octave ServiceWorker successfully registered with scope: ', registration.scope);
-                    })
-                    .catch((err) => {
-                        console.log('Octave ServiceWorker registration failed: ', err);
-                    });
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
             });
         }
     </script>
