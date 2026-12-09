@@ -55,7 +55,7 @@ window.OCTAVE = {
     muted: false,
     shuffle: false,
     repeatMode: 'off', // off | all | one
-    showCoverArt: false,
+    showCoverArt: true,
     engineMode: 'direct', // direct | iframe | simulated
     simTime: 0,
     trackStartTime: 0,
@@ -526,21 +526,34 @@ function getCurrentTimeAndDuration() {
 }
 
 function updateProgressUI(current, total) {
-    const fill = document.getElementById('scrubber-fill');
-    const thumb = document.getElementById('scrubber-thumb');
-    const trackEl = document.getElementById('scrubber-track');
-    const timeCurr = document.getElementById('time-current');
-    const timeTot = document.getElementById('time-total');
-
     const track = window.OCTAVE.queue[window.OCTAVE.currentIndex];
     const isLive = track && track.isRadio && (!total || !isFinite(total));
     const pct = (!isLive && total > 0) ? Math.max(0, Math.min(100, (current / total) * 100)) : 0;
+    const currStr = window.formatTime(current);
+    const totStr = isLive ? 'LIVE' : window.formatTime(total);
+
+    const fill = document.getElementById('scrubber-fill');
+    const thumb = document.getElementById('scrubber-thumb');
+    const trackEl = document.getElementById('scrubber-track');
+    const miniFill = document.getElementById('mini-progress-fill');
+    const deskFill = document.getElementById('desk-scrub-fill');
+    const deskKnob = document.getElementById('desk-scrub-knob');
 
     if (fill) fill.style.width = `${pct}%`;
     if (thumb) thumb.style.left = `${pct}%`;
+    if (miniFill) miniFill.style.width = `${pct}%`;
+    if (deskFill) deskFill.style.width = `${pct}%`;
+    if (deskKnob) deskKnob.style.left = `${pct}%`;
     if (trackEl) trackEl.setAttribute('aria-valuenow', String(Math.round(pct)));
-    if (timeCurr) timeCurr.textContent = window.formatTime(current);
-    if (timeTot) timeTot.textContent = isLive ? 'LIVE' : window.formatTime(total);
+
+    const timeCurr = document.getElementById('time-current');
+    const timeTot = document.getElementById('time-total');
+    const deskCurr = document.getElementById('desk-time-curr');
+    const deskTot = document.getElementById('desk-time-tot');
+    if (timeCurr) timeCurr.textContent = currStr;
+    if (timeTot) timeTot.textContent = totStr;
+    if (deskCurr) deskCurr.textContent = currStr;
+    if (deskTot) deskTot.textContent = totStr;
 
     if (typeof window.onTimecodeUpdate === 'function') {
         window.onTimecodeUpdate(current);
@@ -924,89 +937,78 @@ window.setSleepTimer = (minutes) => {
 // UI SYNCHRONIZATION (ZERO GRADIENTS, STRICT ORANGE BUDGET)
 // ============================================================
 
-function syncPlayButtonUI() {
-    const icon = document.getElementById('play-icon-svg');
-    const label = document.getElementById('play-btn-label');
-    if (window.OCTAVE.isPlaying) {
-        if (icon) icon.innerHTML = '<rect x="5" y="4" width="4" height="16"/><rect x="15" y="4" width="4" height="16"/>';
-        if (label) label.textContent = 'PAUSE';
-    } else {
-        if (icon) icon.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"/>';
-        if (label) label.textContent = 'PLAY';
+window.getArtFallbackHTML = () => {
+    return `<div class="art-fallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>`;
+};
+
+window.getTrackArtHTML = (track) => {
+    const thumb = window.getSafeThumb(track);
+    if (thumb) {
+        return `<img src="${window.escapeHTML(thumb)}" alt="${window.escapeHTML(track.title || '')}" loading="lazy" onerror="this.outerHTML=window.getArtFallbackHTML()">`;
     }
+    return window.getArtFallbackHTML();
+};
+
+function syncPlayButtonUI() {
+    const markup = window.OCTAVE.isPlaying
+        ? '<rect x="5" y="4" width="4" height="16"/><rect x="15" y="4" width="4" height="16"/>'
+        : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    ['play-icon-svg', 'mini-play-icon', 'desk-play-icon'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = markup;
+    });
 }
 
 function syncVolumeUI() {
     const effective = window.OCTAVE.muted ? 0 : window.OCTAVE.volume;
     const pct = Math.round(effective * 100);
-    const db = effective <= 0.001 ? '-INF DB' : `${(20 * Math.log10(effective)).toFixed(1)} DB`;
     const fill = document.getElementById('volume-fill');
-    const thumb = document.getElementById('volume-thumb');
     const readout = document.getElementById('volume-readout');
-    const track = document.getElementById('volume-track');
     const muteBtn = document.getElementById('btn-mute');
     const muteSvg = document.getElementById('mute-icon-svg');
 
     if (fill) fill.style.width = `${pct}%`;
-    if (thumb) thumb.style.left = `${pct}%`;
-    if (readout) readout.textContent = `${db} / ${pct}%`;
-    if (track) track.setAttribute('aria-valuenow', String(pct));
+    if (readout) readout.textContent = `${pct}%`;
     if (muteBtn) muteBtn.setAttribute('aria-pressed', String(window.OCTAVE.muted));
     if (muteSvg) {
         muteSvg.innerHTML = window.OCTAVE.muted || pct === 0
             ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
-            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
     }
 }
 
-function updateTelemetryUI(track) {
-    const feat = track && track.audioFeatures;
-    const bpmEl = document.getElementById('tel-bpm');
-    const keyEl = document.getElementById('tel-key');
-    const energyEl = document.getElementById('tel-energy');
-    if (bpmEl) bpmEl.textContent = feat && feat.tempo ? String(Math.round(feat.tempo)) : '---';
-    if (keyEl) {
-        const sig = window.formatKeySignature ? window.formatKeySignature(feat ? feat.key : 0, feat ? feat.mode : 0) : { label: 'C MIN' };
-        keyEl.textContent = feat ? sig.label : '---';
-    }
-    if (energyEl) energyEl.textContent = feat && typeof feat.energy === 'number' ? feat.energy.toFixed(2) : '---';
-}
+function updateTelemetryUI() {}
 
 function updateStageUI(track) {
     if (!track) return;
-    const idx = window.OCTAVE.currentIndex;
-    const total = window.OCTAVE.queue.length;
-    const numStr = String(idx + 1).padStart(2, '0');
-    const totStr = String(total).padStart(2, '0');
-
     const titleEl = document.getElementById('stage-title');
     const artistEl = document.getElementById('stage-artist');
     const albumEl = document.getElementById('stage-album');
     const codecEl = document.getElementById('stage-codec');
-    const bitrateEl = document.getElementById('stage-bitrate');
-    const idxEl = document.getElementById('stage-index-label');
     const srcEl = document.getElementById('stage-source-tag');
-    const miniEl = document.getElementById('transport-track-mini');
+    const miniTitle = document.getElementById('mini-title');
+    const miniArtist = document.getElementById('mini-artist');
+    const miniArt = document.getElementById('mini-art');
 
     if (titleEl) titleEl.textContent = track.title || 'Untitled';
     if (artistEl) artistEl.textContent = track.author || 'Unknown Artist';
-    if (albumEl) albumEl.textContent = `${(track.album || 'SINGLE').toUpperCase()}${track.year ? ' • ' + track.year : ''}`;
-    if (codecEl) codecEl.textContent = track.codec || '24-BIT / 96KHZ FLAC';
-    if (bitrateEl) bitrateEl.textContent = track.bitrate || '1411 KBPS • STEREO';
-    if (idxEl) idxEl.textContent = `TRK ${numStr} / ${totStr}`;
-    if (srcEl) srcEl.textContent = `${(track.source || 'CATALOG').toUpperCase()} // ${(track.format || 'FLAC').toUpperCase()}`;
-    if (miniEl) miniEl.textContent = `${numStr} // ${(track.title || '').toUpperCase()}`;
+    if (albumEl) albumEl.textContent = `${track.album || 'Single'}${track.year ? ' • ' + track.year : ''}`;
+    if (codecEl) codecEl.textContent = track.codec || 'DIRECT AUDIO';
+    if (srcEl) srcEl.textContent = `${(track.source || 'CATALOG').toUpperCase()} • ${(track.format || 'FLAC').toUpperCase()}`;
+    if (miniTitle) miniTitle.textContent = track.title || 'Untitled';
+    if (miniArtist) miniArtist.textContent = track.author || 'Unknown Artist';
+    if (miniArt) miniArt.innerHTML = window.getTrackArtHTML(track);
 
-    // Artwork: deterministic Swiss Bauhaus SVG + optional real cover layer
     const svgLayer = document.getElementById('stage-art-svg');
     const imgLayer = document.getElementById('stage-art-img');
     const frame = document.getElementById('stage-art-frame');
-    if (svgLayer && window.generateSwissSleeveSVG) {
-        svgLayer.innerHTML = window.generateSwissSleeveSVG(track);
+    if (svgLayer) {
+        svgLayer.innerHTML = window.getArtFallbackHTML();
     }
     const thumb = window.getSafeThumb(track);
     if (imgLayer && frame) {
-        if (thumb && window.OCTAVE.showCoverArt) {
+        if (thumb) {
+            imgLayer.onerror = () => frame.classList.remove('show-cover');
             imgLayer.src = thumb;
             frame.classList.add('show-cover');
         } else {
@@ -1014,18 +1016,17 @@ function updateStageUI(track) {
         }
     }
 
-    updateTelemetryUI(track);
     syncLikeButtonUI(track);
 }
 
 function syncLikeButtonUI(track) {
-    const btn = document.getElementById('btn-like-track');
-    const lbl = document.getElementById('btn-like-label');
-    if (!btn || !track) return;
+    if (!track) return;
     const key = track.videoId || track.id || track.title;
     const isLiked = Boolean(window.OCTAVE.liked[key]);
-    btn.setAttribute('aria-pressed', String(isLiked));
-    if (lbl) lbl.textContent = isLiked ? 'SAVED' : 'SAVE';
+    ['btn-like-track', 'mini-like-btn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute('aria-pressed', String(isLiked));
+    });
 }
 
 window.toggleLike = (track) => {
@@ -1043,46 +1044,41 @@ window.toggleLike = (track) => {
     if (typeof window.renderVaultPanel === 'function') window.renderVaultPanel();
 };
 
-window.renderQueue = () => {
-    const list = document.getElementById('queue-list');
-    const summary = document.getElementById('queue-summary');
-    if (!list) return;
-
+function buildQueueRows(container) {
+    if (!container) return;
     const q = window.OCTAVE.queue || [];
-    const totalSec = q.reduce((acc, t) => acc + (Number(t.duration) || 0), 0);
-    if (summary) summary.textContent = `${String(q.length).padStart(2, '0')} TRK • ${window.formatTime(totalSec)}`;
-
-    list.innerHTML = '';
+    container.innerHTML = '';
     q.forEach((track, i) => {
         const isActive = i === window.OCTAVE.currentIndex;
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = `queue-row${isActive ? ' active' : ''}`;
-        row.setAttribute('role', 'option');
-        row.setAttribute('aria-selected', String(isActive));
-
-        const num = String(i + 1).padStart(2, '0');
-        const idxMarkup = isActive
-            ? '<svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><polygon points="2 1 11 6 2 11 2 1"/></svg>'
-            : num;
-
+        const row = document.createElement('div');
+        row.className = `track-row${isActive ? ' is-active' : ''}`;
         row.innerHTML = `
-            <span class="q-idx">${idxMarkup}</span>
-            <span class="q-title">${window.escapeHTML(track.title)}</span>
-            <span class="q-artist">${window.escapeHTML(track.author)}</span>
-            <span class="q-fmt">${window.escapeHTML((track.format || 'FLAC').slice(0, 4))}</span>
-            <span class="q-dur">${track.isRadio ? 'LIVE' : window.formatTime(track.duration || 0)}</span>
+            <div class="track-row-hit">
+                <div class="track-thumb">${window.getTrackArtHTML(track)}</div>
+                <div class="track-row-info">
+                    <div class="track-row-title">${window.escapeHTML(track.title)}</div>
+                    <div class="track-row-sub">${window.escapeHTML(track.author)} • ${window.escapeHTML(track.album || track.source || 'Audio')}</div>
+                </div>
+            </div>
+            <div class="track-row-right">
+                <span class="track-dur">${track.isRadio ? 'LIVE' : window.formatTime(track.duration || 0)}</span>
+            </div>
         `;
-
-        row.addEventListener('click', () => {
-            if (i === window.OCTAVE.currentIndex && window.OCTAVE.isPlaying) {
-                window.togglePlay();
-            } else {
-                window.playTrackByIndex(i, true);
-            }
+        row.querySelector('.track-row-hit').addEventListener('click', () => {
+            if (i === window.OCTAVE.currentIndex && window.OCTAVE.isPlaying) window.togglePlay();
+            else window.playTrackByIndex(i, true);
         });
-        list.appendChild(row);
+        container.appendChild(row);
     });
+}
+
+window.renderQueue = () => {
+    const q = window.OCTAVE.queue || [];
+    const summary = document.getElementById('queue-summary');
+    if (summary) summary.textContent = `Up Next • ${q.length} tracks`;
+    buildQueueRows(document.getElementById('queue-list'));
+    buildQueueRows(document.getElementById('home-queue-list'));
+    if (typeof window.renderHomeRails === 'function') window.renderHomeRails();
 };
 
 // ============================================================
@@ -1126,13 +1122,28 @@ function bindHorizontalSlider(trackEl, onRatioChange, onStart, onEnd) {
 }
 
 function initPlayerDOM() {
-    document.getElementById('btn-play')?.addEventListener('click', () => {
+    const triggerPlay = () => {
         initWebAudioTelemetry();
         window.togglePlay();
+    };
+    ['btn-play', 'mini-play-btn', 'desk-play'].forEach(id => {
+        document.getElementById(id)?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlay();
+        });
     });
-    document.getElementById('btn-next')?.addEventListener('click', window.skipNextManual);
-    document.getElementById('btn-prev')?.addEventListener('click', window.playPrev);
+
+    ['btn-next', 'desk-next'].forEach(id => document.getElementById(id)?.addEventListener('click', window.skipNextManual));
+    ['btn-prev', 'desk-prev'].forEach(id => document.getElementById(id)?.addEventListener('click', window.playPrev));
     document.getElementById('btn-mute')?.addEventListener('click', window.toggleMute);
+
+    ['btn-like-track', 'mini-like-btn'].forEach(id => {
+        document.getElementById(id)?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const trk = window.OCTAVE.queue[window.OCTAVE.currentIndex];
+            if (trk) window.toggleLike(trk);
+        });
+    });
 
     const shfBtn = document.getElementById('btn-shuffle');
     if (shfBtn) {
@@ -1147,7 +1158,7 @@ function initPlayerDOM() {
     const repBtn = document.getElementById('btn-repeat');
     const repTag = document.getElementById('repeat-tag');
     const syncRepeat = () => {
-        if (repTag) repTag.textContent = window.OCTAVE.repeatMode.toUpperCase();
+        if (repTag) repTag.textContent = window.OCTAVE.repeatMode === 'one' ? '1' : '';
         if (repBtn) repBtn.setAttribute('aria-pressed', String(window.OCTAVE.repeatMode !== 'off'));
     };
     syncRepeat();
@@ -1158,54 +1169,27 @@ function initPlayerDOM() {
         window.saveCache();
     });
 
-    document.getElementById('btn-like-track')?.addEventListener('click', () => {
-        const trk = window.OCTAVE.queue[window.OCTAVE.currentIndex];
-        if (trk) window.toggleLike(trk);
+    ['scrubber-track', 'desk-scrub-track'].forEach(id => {
+        const el = document.getElementById(id);
+        bindHorizontalSlider(
+            el,
+            (ratio) => {
+                const { total } = getCurrentTimeAndDuration();
+                updateProgressUI(ratio * total, total);
+            },
+            () => { window.OCTAVE.isDraggingProgress = true; },
+            (ratio) => {
+                window.OCTAVE.isDraggingProgress = false;
+                const { total } = getCurrentTimeAndDuration();
+                window.seekToTime(ratio * total);
+            }
+        );
     });
 
-    const artToggle = document.getElementById('btn-art-toggle');
-    const syncArtToggle = () => {
-        if (artToggle) artToggle.textContent = window.OCTAVE.showCoverArt ? 'SLEEVE // IMG' : 'SLEEVE // SVG';
-        const trk = window.OCTAVE.queue[window.OCTAVE.currentIndex];
-        if (trk) updateStageUI(trk);
-    };
-    artToggle?.addEventListener('click', () => {
-        window.OCTAVE.showCoverArt = !window.OCTAVE.showCoverArt;
-        syncArtToggle();
-        window.saveCache();
-    });
+    bindHorizontalSlider(document.getElementById('volume-track'), (ratio) => window.setVolume(ratio));
 
-    const scrubber = document.getElementById('scrubber-track');
-    bindHorizontalSlider(
-        scrubber,
-        (ratio) => {
-            const { total } = getCurrentTimeAndDuration();
-            updateProgressUI(ratio * total, total);
-        },
-        () => { window.OCTAVE.isDraggingProgress = true; },
-        (ratio) => {
-            window.OCTAVE.isDraggingProgress = false;
-            const { total } = getCurrentTimeAndDuration();
-            window.seekToTime(ratio * total);
-        }
-    );
-
-    scrubber?.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight') { e.preventDefault(); window.seekByDelta(5); }
-        if (e.key === 'ArrowLeft') { e.preventDefault(); window.seekByDelta(-5); }
-    });
-
-    const volTrack = document.getElementById('volume-track');
-    bindHorizontalSlider(volTrack, (ratio) => window.setVolume(ratio));
-    volTrack?.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); window.setVolume(window.OCTAVE.volume + 0.05); }
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); window.setVolume(window.OCTAVE.volume - 0.05); }
-    });
-
-    // Initial render
     syncPlayButtonUI();
     syncVolumeUI();
-    syncArtToggle();
     window.renderQueue();
     const initialTrack = window.OCTAVE.queue[window.OCTAVE.currentIndex];
     if (initialTrack) {
