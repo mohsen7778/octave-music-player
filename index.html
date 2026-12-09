@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Doto:wght@500;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=8">
+    <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
     <div class="app-shell">
@@ -63,61 +63,38 @@
             <!-- TAB: HOME -->
             <section class="tab-view is-active" id="view-home">
                 <header class="hero-header">
-                    <div class="hero-top-row">
-                        <div class="greeting-wrap">
-                            <span class="status-pill" id="engine-status-readout">DIRECT AUDIO • CHROME BG</span>
-                            <h1 class="greeting-title" id="greeting-title">Good evening</h1>
+                    <div class="hero-brand-bar">
+                        <div class="mobile-brand">
+                            <span class="mobile-brand-dot" aria-hidden="true"></span>
+                            <span class="mobile-brand-name">OCTAVE</span>
                         </div>
                         <div class="header-btn-group">
                             <button type="button" class="accent-chip-btn" id="btn-surprise-me">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
-                                <span>Surprise Me</span>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
+                                <span>Surprise</span>
                             </button>
                             <button type="button" class="ghost-icon-btn" id="btn-local-files" title="Load Local MP3/FLAC">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                             </button>
                             <button type="button" class="ghost-icon-btn" id="btn-vault-open" title="Settings & Vault">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
                             </button>
                             <input type="file" id="local-audio-input" accept="audio/*" multiple hidden>
                         </div>
                     </div>
 
-                    <p class="live-toast" id="status-banner" aria-live="polite">Ready — Press play or explore open catalogs</p>
-
-                    <!-- SPOTIFY 2x2 QUICK ACCESS GRID -->
-                    <div class="quick-grid">
-                        <button type="button" class="quick-card" id="quick-liked">
-                            <div class="quick-card-art grad-orange">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5 4.8 13.3a5 5 0 0 1 7.2-7 5 5 0 0 1 7.2 7L12 20.5Z"/></svg>
-                            </div>
-                            <span class="quick-card-label">Liked Songs</span>
-                        </button>
-                        <button type="button" class="quick-card" id="quick-autodj">
-                            <div class="quick-card-art grad-ember">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
-                            </div>
-                            <span class="quick-card-label">Auto-DJ Mix</span>
-                        </button>
-                        <button type="button" class="quick-card" id="quick-radio">
-                            <div class="quick-card-art grad-slate">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/></svg>
-                            </div>
-                            <span class="quick-card-label">SomaFM Radio</span>
-                        </button>
-                        <button type="button" class="quick-card" id="quick-surprise">
-                            <div class="quick-card-art grad-white">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/></svg>
-                            </div>
-                            <span class="quick-card-label">Genre Roulette</span>
-                        </button>
+                    <div class="hero-top-row">
+                        <div class="greeting-wrap">
+                            <span class="status-pill" id="engine-status-readout" aria-hidden="true">DIRECT AUDIO • CHROME BG</span>
+                            <h1 class="greeting-title" id="greeting-title">Good evening</h1>
+                        </div>
                     </div>
                 </header>
 
                 <div class="home-sections">
                     <section class="feed-section">
                         <div class="section-head">
-                            <h2>Featured Queue</h2>
+                            <h2>Featured</h2>
                             <button type="button" class="text-action-btn" id="btn-open-queue-sheet">View all</button>
                         </div>
                         <div class="card-rail" id="home-featured-rail"></div>
@@ -128,6 +105,46 @@
                             <h2>Recently Played</h2>
                         </div>
                         <div class="card-rail" id="home-recent-rail"></div>
+                    </section>
+
+                    <section class="feed-section quick-modes-section">
+                        <div class="section-head">
+                            <h2>Quick Access</h2>
+                        </div>
+                        <div class="quick-grid">
+                            <button type="button" class="quick-card" id="quick-liked">
+                                <span class="quick-index" aria-hidden="true">01</span>
+                                <div class="quick-card-art grad-orange">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5 4.8 13.3a5 5 0 0 1 7.2-7 5 5 0 0 1 7.2 7L12 20.5Z"/></svg>
+                                </div>
+                                <span class="quick-card-label">Liked Songs</span>
+                                <span class="quick-arrow" aria-hidden="true">&#8599;</span>
+                            </button>
+                            <button type="button" class="quick-card" id="quick-autodj">
+                                <span class="quick-index" aria-hidden="true">02</span>
+                                <div class="quick-card-art grad-ember">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
+                                </div>
+                                <span class="quick-card-label">Auto-DJ Mix</span>
+                                <span class="quick-arrow" aria-hidden="true">&#8599;</span>
+                            </button>
+                            <button type="button" class="quick-card" id="quick-radio">
+                                <span class="quick-index" aria-hidden="true">03</span>
+                                <div class="quick-card-art grad-slate">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/></svg>
+                                </div>
+                                <span class="quick-card-label">SomaFM Radio</span>
+                                <span class="quick-arrow" aria-hidden="true">&#8599;</span>
+                            </button>
+                            <button type="button" class="quick-card" id="quick-surprise">
+                                <span class="quick-index" aria-hidden="true">04</span>
+                                <div class="quick-card-art grad-white">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/></svg>
+                                </div>
+                                <span class="quick-card-label">Genre Roulette</span>
+                                <span class="quick-arrow" aria-hidden="true">&#8599;</span>
+                            </button>
+                        </div>
                     </section>
 
                     <section class="feed-section">
@@ -251,6 +268,7 @@
                 </div>
 
                 <div class="mini-actions">
+                    <div class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></div>
                     <button type="button" class="ctrl-icon-btn" id="mini-like-btn" aria-label="Like Track" aria-pressed="false">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5 4.8 13.3a5 5 0 0 1 7.2-7 5 5 0 0 1 7.2 7L12 20.5Z"/></svg>
                     </button>
@@ -413,6 +431,17 @@
         </div>
     </div>
 
+    <!-- FLOATING DYNAMIC STATUS & LINK COPIED TOAST -->
+    <div class="status-pill-float" id="status-float" aria-hidden="true">
+        <span class="status-float-dot" aria-hidden="true"></span>
+        <p class="live-toast" id="status-banner" aria-live="polite"></p>
+    </div>
+
+    <div class="copy-toast" id="copy-toast" role="status" aria-live="polite" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="copy-toast-text">Link copied</span>
+    </div>
+
     <!-- PRIMARY HTML5 NATIVE AUDIO ELEMENT (CHROME BACKGROUND ENGINE) -->
     <audio id="octave-audio" crossorigin="anonymous" preload="auto"></audio>
 
@@ -428,6 +457,179 @@
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
             });
         }
+
+        (() => {
+            const cleanText = (str) => {
+                if (!str) return '';
+                let s = str.replace(/\s*\/\/+\s*/g, ' · ').replace(/\s{2,}/g, ' ').trim();
+                s = s.replace(/^RESOLVING STREAM\s*[·—-]\s*/i, 'Loading · ');
+                s = s.replace(/^BUFFERING\s*[·—-]\s*/i, 'Buffering · ');
+                s = s.replace(/^PLAYING\s*[·—-]\s*/i, 'Playing · ');
+                if (s.length > 10 && s === s.toUpperCase() && /[A-Z]/.test(s)) {
+                    s = s.toLowerCase().replace(/(^|[·—\-\s(])([a-z])/g, (_, p, c) => p + c.toUpperCase());
+                }
+                return s;
+            };
+
+            let copyTimer = null;
+            let lastCopyAt = 0;
+            const copyToast = document.getElementById('copy-toast');
+            const copyToastText = document.getElementById('copy-toast-text');
+
+            const showCopyToast = (msg = 'Link copied') => {
+                if (!copyToast) return;
+                const now = Date.now();
+                if (now - lastCopyAt < 350) return;
+                lastCopyAt = now;
+                if (copyToastText) copyToastText.textContent = msg;
+                copyToast.classList.add('is-visible');
+                copyToast.setAttribute('aria-hidden', 'false');
+                clearTimeout(copyTimer);
+                copyTimer = setTimeout(() => {
+                    copyToast.classList.remove('is-visible');
+                    copyToast.setAttribute('aria-hidden', 'true');
+                }, 2200);
+            };
+
+            const shareBtn = document.getElementById('btn-share-track');
+            if (shareBtn) {
+                shareBtn.addEventListener('click', () => showCopyToast('Link copied'));
+            }
+
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    const origWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
+                    navigator.clipboard.writeText = (text) => {
+                        showCopyToast('Link copied');
+                        return origWrite(text);
+                    };
+                }
+            } catch (_) {}
+
+            let syncingMarquee = false;
+            const marqueeIds = ['mini-title', 'mini-artist', 'stage-title', 'stage-artist', 'status-banner'];
+
+            const syncMarquee = (el) => {
+                if (!el || syncingMarquee) return;
+                const raw = (el.textContent || '').trim();
+                syncingMarquee = true;
+                try {
+                    const existing = el.querySelector(':scope > .marquee-inner');
+                    if (!existing || el.dataset.mqText !== raw || el.childNodes.length !== 1) {
+                        el.dataset.mqText = raw;
+                        el.textContent = '';
+                        const span = document.createElement('span');
+                        span.className = 'marquee-inner';
+                        span.textContent = raw;
+                        el.appendChild(span);
+                    }
+                    const inner = el.querySelector(':scope > .marquee-inner');
+                    if (!inner) return;
+                    el.classList.remove('is-marquee');
+                    inner.style.removeProperty('--marquee-shift');
+                    inner.style.removeProperty('--marquee-dur');
+                    requestAnimationFrame(() => {
+                        const overflow = Math.ceil(inner.scrollWidth - el.clientWidth);
+                        if (overflow > 3) {
+                            const dur = Math.min(18, Math.max(6, (overflow / 26) + 4.5));
+                            inner.style.setProperty('--marquee-shift', `-${overflow + 14}px`);
+                            inner.style.setProperty('--marquee-dur', `${dur.toFixed(2)}s`);
+                            el.classList.add('is-marquee');
+                        }
+                    });
+                } finally {
+                    syncingMarquee = false;
+                }
+            };
+
+            const statusEl = document.getElementById('status-banner');
+            const statusFloat = document.getElementById('status-float');
+            let statusTimer = null;
+            let sanitizingStatus = false;
+
+            const handleStatusUpdate = () => {
+                if (!statusEl || !statusFloat || sanitizingStatus) return;
+                const raw = (statusEl.textContent || '').trim();
+                if (!raw || /^ready\b/i.test(raw)) {
+                    statusFloat.classList.remove('is-visible');
+                    statusFloat.setAttribute('aria-hidden', 'true');
+                    return;
+                }
+                if (/copi(ed|es)|clipboard/i.test(raw)) {
+                    showCopyToast('Link copied');
+                }
+                const cleaned = cleanText(raw);
+                if (cleaned !== raw) {
+                    sanitizingStatus = true;
+                    statusEl.textContent = cleaned;
+                    sanitizingStatus = false;
+                }
+                syncMarquee(statusEl);
+                statusFloat.classList.add('is-visible');
+                statusFloat.setAttribute('aria-hidden', 'false');
+                clearTimeout(statusTimer);
+                const keepLonger = /^(loading|buffering)/i.test(cleaned);
+                statusTimer = setTimeout(() => {
+                    statusFloat.classList.remove('is-visible');
+                    statusFloat.setAttribute('aria-hidden', 'true');
+                }, keepLonger ? 4500 : 2800);
+            };
+
+            const sanitizeStaticEl = (id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                let guard = false;
+                const run = () => {
+                    if (guard) return;
+                    const raw = el.textContent || '';
+                    if (raw.includes('//')) {
+                        guard = true;
+                        el.textContent = raw.replace(/\s*\/\/+\s*/g, ' · ').trim();
+                        guard = false;
+                    }
+                };
+                run();
+                new MutationObserver(run).observe(el, { childList: true, characterData: true, subtree: true });
+            };
+
+            sanitizeStaticEl('stage-source-tag');
+            sanitizeStaticEl('stage-codec');
+
+            marqueeIds.forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (id !== 'status-banner') syncMarquee(el);
+                new MutationObserver(() => {
+                    if (syncingMarquee || sanitizingStatus) return;
+                    if (id === 'status-banner') {
+                        handleStatusUpdate();
+                    } else {
+                        syncMarquee(el);
+                    }
+                }).observe(el, { childList: true, characterData: true, subtree: true });
+            });
+
+            const remeasureAll = () => marqueeIds.forEach((id) => syncMarquee(document.getElementById(id)));
+            window.addEventListener('resize', remeasureAll);
+
+            const fullPlayer = document.getElementById('full-player');
+            if (fullPlayer) {
+                new MutationObserver(() => {
+                    if (fullPlayer.classList.contains('active')) {
+                        setTimeout(remeasureAll, 60);
+                    }
+                }).observe(fullPlayer, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            const audio = document.getElementById('octave-audio');
+            if (audio) {
+                const setPlayState = (playing) => document.body.classList.toggle('is-playing', playing);
+                audio.addEventListener('play', () => setPlayState(true));
+                audio.addEventListener('playing', () => setPlayState(true));
+                audio.addEventListener('pause', () => setPlayState(false));
+                audio.addEventListener('ended', () => setPlayState(false));
+            }
+        })();
     </script>
 </body>
 </html>
