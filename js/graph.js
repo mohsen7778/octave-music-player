@@ -59,23 +59,32 @@ function getKeyNode(key, mode) {
     return `key_${keyNames[key % 12]}_${modeName}`;
 }
 
-// Sppread signal through node connections
-window.reinforceTasteGraph = (artistName, audioFeatures, strength = 1.0) => {
-    if (!artistName || !audioFeatures) return;
+// Spread positive signal through Artist <-> Tag <-> BPM <-> Energy <-> Key connections
+window.reinforceTasteGraph = (artistName, audioFeatures, strength = 1.0, tags = []) => {
+    if (!artistName) return;
 
     const cleanArtist = `artist_${artistName.replace(/ - Topic$/i, '').trim().toLowerCase()}`;
-    const bpmNode = getBpmBucket(audioFeatures.tempo);
-    const energyNode = getEnergyBucket(audioFeatures.energy);
-    const keyNode = getKeyNode(audioFeatures.key, audioFeatures.mode);
+    const activeNodes = [cleanArtist];
 
-    const activeNodes = [cleanArtist, bpmNode, energyNode, keyNode];
+    if (audioFeatures) {
+        activeNodes.push(
+            getBpmBucket(audioFeatures.tempo),
+            getEnergyBucket(audioFeatures.energy),
+            getKeyNode(audioFeatures.key, audioFeatures.mode)
+        );
+    }
 
-    // 1. Reinforce Node Weights
+    if (Array.isArray(tags)) {
+        tags.slice(0, 4).forEach(t => {
+            const cleanTag = String(t || '').trim().toLowerCase();
+            if (cleanTag) activeNodes.push(`tag_${cleanTag}`);
+        });
+    }
+
     activeNodes.forEach(node => {
         window.OCTAVE_GRAPH.nodes[node] = (window.OCTAVE_GRAPH.nodes[node] || 0) + strength;
     });
 
-    // 2. Reinforce Inter-Node Edges
     for (let i = 0; i < activeNodes.length; i++) {
         for (let j = i + 1; j < activeNodes.length; j++) {
             const edgeKey = `${activeNodes[i]}:${activeNodes[j]}`;
@@ -86,23 +95,67 @@ window.reinforceTasteGraph = (artistName, audioFeatures, strength = 1.0) => {
     window.saveTasteGraph();
 };
 
-// Evaluate candidate score boost via Graph Affinity
-window.evaluateGraphAffinity = (artistName, audioFeatures) => {
-    if (!artistName || !audioFeatures) return 0;
+// Apply negative weight decay on early skips so unwanted styles drop off quickly
+window.penalizeTasteGraph = (artistName, audioFeatures, penalty = 1.2, tags = []) => {
+    if (!artistName) return;
+    const cleanArtist = `artist_${artistName.replace(/ - Topic$/i, '').trim().toLowerCase()}`;
+    const nodes = [cleanArtist];
+    if (audioFeatures) {
+        nodes.push(getBpmBucket(audioFeatures.tempo), getEnergyBucket(audioFeatures.energy));
+    }
+    if (Array.isArray(tags)) {
+        tags.slice(0, 3).forEach(t => {
+            const cleanTag = String(t || '').trim().toLowerCase();
+            if (cleanTag) nodes.push(`tag_${cleanTag}`);
+        });
+    }
+    nodes.forEach(n => {
+        window.OCTAVE_GRAPH.nodes[n] = Math.max(-5, (window.OCTAVE_GRAPH.nodes[n] || 0) - penalty);
+    });
+    window.saveTasteGraph();
+};
+
+window.getTopTasteArtists = (limit = 6) => {
+    return Object.entries(window.OCTAVE_GRAPH.nodes || {})
+        .filter(([k, w]) => k.startsWith('artist_') && w > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([k]) => k.replace(/^artist_/, ''));
+};
+
+window.getTopTasteTags = (limit = 6) => {
+    return Object.entries(window.OCTAVE_GRAPH.nodes || {})
+        .filter(([k, w]) => k.startsWith('tag_') && w > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([k]) => k.replace(/^tag_/, ''));
+};
+
+// Evaluate candidate score boost via Graph Affinity (includes negative penalty support)
+window.evaluateGraphAffinity = (artistName, audioFeatures, tags = []) => {
+    if (!artistName) return 0;
 
     const cleanArtist = `artist_${artistName.replace(/ - Topic$/i, '').trim().toLowerCase()}`;
-    const bpmNode = getBpmBucket(audioFeatures.tempo);
-    const energyNode = getEnergyBucket(audioFeatures.energy);
-    const keyNode = getKeyNode(audioFeatures.key, audioFeatures.mode);
+    const candidateNodes = [cleanArtist];
+    if (audioFeatures) {
+        candidateNodes.push(
+            getBpmBucket(audioFeatures.tempo),
+            getEnergyBucket(audioFeatures.energy),
+            getKeyNode(audioFeatures.key, audioFeatures.mode)
+        );
+    }
+    if (Array.isArray(tags)) {
+        tags.forEach(t => candidateNodes.push(`tag_${String(t).trim().toLowerCase()}`));
+    }
 
-    const candidateNodes = [cleanArtist, bpmNode, energyNode, keyNode];
     let scoreBoost = 0;
-
     candidateNodes.forEach(node => {
-        if (window.OCTAVE_GRAPH.nodes[node]) {
-            scoreBoost += Math.min(10, window.OCTAVE_GRAPH.nodes[node] * 0.5);
+        const w = window.OCTAVE_GRAPH.nodes[node];
+        if (typeof w === 'number') {
+            if (w > 0) scoreBoost += Math.min(10, w * 0.65);
+            else if (w < 0) scoreBoost += Math.max(-15, w * 3.0);
         }
     });
 
-    return Math.min(20, scoreBoost); // Cap graph bonus at +20
+    return Math.max(-25, Math.min(24, scoreBoost));
 };
