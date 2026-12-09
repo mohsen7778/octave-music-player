@@ -62,94 +62,107 @@ const SEARCH_ENDPOINTS = [
     { type: 'invidious', url: 'https://invidious.flokinet.to' }
 ];
 
-async function searchDirectNodes(query, limit = 15) {
-    for (const ep of SEARCH_ENDPOINTS) {
-        const url = ep.type === 'piped'
-            ? `${ep.url}/search?q=${encodeURIComponent(query)}&filter=music_songs`
-            : `${ep.url}/api/v1/search?q=${encodeURIComponent(query)}&type=video&fields=videoId,title,author,videoThumbnails,lengthSeconds`;
+async function querySingleSearchNode(ep, query, limit) {
+    const url = ep.type === 'piped'
+        ? `${ep.url}/search?q=${encodeURIComponent(query)}&filter=music_songs`
+        : `${ep.url}/api/v1/search?q=${encodeURIComponent(query)}&type=video&fields=videoId,title,author,videoThumbnails,lengthSeconds`;
 
-        const d = await fetchJsonSafe(url, 3200);
-        if (ep.type === 'piped' && d && Array.isArray(d.items) && d.items.length > 0) {
-            const parsed = d.items.slice(0, limit).map(item => {
-                const vid = item.url ? item.url.replace('/watch?v=', '').split('&')[0] : null;
-                return {
-                    videoId: vid,
-                    title: item.title,
-                    author: window.cleanArtistString(item.uploaderName || item.uploader || 'Artist'),
-                    album: '',
-                    format: 'AUDIO',
-                    codec: 'DIRECT STREAM',
-                    duration: item.duration || 0,
-                    thumb: item.thumbnail || (vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : ''),
-                    source: 'OCTAVE'
-                };
-            }).filter(t => t.videoId);
-            if (parsed.length > 0) return parsed;
-        }
-
-        if (ep.type === 'invidious' && Array.isArray(d) && d.length > 0) {
-            const parsed = d
-                .filter(item => item.videoId && (!item.lengthSeconds || item.lengthSeconds < 600))
-                .slice(0, limit)
-                .map(item => ({
-                    videoId: item.videoId,
-                    title: item.title,
-                    author: window.cleanArtistString(item.author || 'Artist'),
-                    album: '',
-                    format: 'AUDIO',
-                    codec: 'DIRECT STREAM',
-                    duration: item.lengthSeconds || 0,
-                    thumb: (item.videoThumbnails && item.videoThumbnails[0] && item.videoThumbnails[0].url)
-                        || `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`,
-                    source: 'OCTAVE'
-                }));
-            if (parsed.length > 0) return parsed;
-        }
+    const d = await fetchJsonSafe(url, 2600);
+    if (ep.type === 'piped' && d && Array.isArray(d.items) && d.items.length > 0) {
+        const parsed = d.items.slice(0, limit).map(item => {
+            const vid = item.url ? item.url.replace('/watch?v=', '').split('&')[0] : null;
+            return {
+                videoId: vid,
+                title: item.title,
+                author: window.cleanArtistString(item.uploaderName || item.uploader || 'Artist'),
+                album: '',
+                format: 'AUDIO',
+                codec: 'DIRECT STREAM',
+                duration: item.duration || 0,
+                thumb: item.thumbnail || (vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : ''),
+                source: 'OCTAVE'
+            };
+        }).filter(t => t.videoId);
+        if (parsed.length > 0) return parsed;
     }
-    return [];
+
+    if (ep.type === 'invidious' && Array.isArray(d) && d.length > 0) {
+        const parsed = d
+            .filter(item => item.videoId && (!item.lengthSeconds || item.lengthSeconds < 600))
+            .slice(0, limit)
+            .map(item => ({
+                videoId: item.videoId,
+                title: item.title,
+                author: window.cleanArtistString(item.author || 'Artist'),
+                album: '',
+                format: 'AUDIO',
+                codec: 'DIRECT STREAM',
+                duration: item.lengthSeconds || 0,
+                thumb: (item.videoThumbnails && item.videoThumbnails[0] && item.videoThumbnails[0].url)
+                    || `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`,
+                source: 'OCTAVE'
+            }));
+        if (parsed.length > 0) return parsed;
+    }
+    throw new Error('empty');
 }
 
-// Guaranteed videoId resolver when a track came from iTunes/metadata (videoId: null)
+// Parallel race across all Piped/Invidious nodes (resolves in ~300ms instead of 22s!)
+async function searchDirectNodes(query, limit = 15) {
+    try {
+        return await Promise.any(SEARCH_ENDPOINTS.map(ep => querySingleSearchNode(ep, query, limit)));
+    } catch (e) {
+        return [];
+    }
+}
+
+async function resolveVideoIdViaProxy(proxyUrl) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    try {
+        const res = await fetch(proxyUrl, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+            const html = await res.text();
+            const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+            if (match && match[1]) return match[1];
+        }
+    } catch (e) {
+        clearTimeout(timer);
+    }
+    throw new Error('no_vid');
+}
+
+// Fast parallel videoId resolver when a track came from iTunes/metadata (videoId: null)
 window.resolveVideoIdForTrack = async (track) => {
     if (!track) return null;
     if (track.videoId) return track.videoId;
 
     const cleanArtist = window.getPrimaryArtist(track.author || '');
     const cleanTitle = window.cleanTitleString(track.title || '');
-    const query = `${cleanArtist} ${cleanTitle} audio`.trim();
-
-    // 1. Try Piped / Invidious nodes
-    const nodeHits = await searchDirectNodes(query, 3);
-    if (nodeHits.length > 0 && nodeHits[0].videoId) {
-        track.videoId = nodeHits[0].videoId;
-        if (!track.thumb) track.thumb = nodeHits[0].thumb;
-        return track.videoId;
-    }
-
-    // 2. Fallback: CORS-proxied YouTube search HTML extraction (works even if all Piped/Invidious nodes are down)
+    const query = `${cleanArtist} ${cleanTitle} official audio`.trim();
     const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-    const proxies = [
-        `https://corsproxy.io/?url=${encodeURIComponent(ytSearchUrl)}`,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(ytSearchUrl)}`
+
+    const attempts = [
+        ...SEARCH_ENDPOINTS.map(ep =>
+            querySingleSearchNode(ep, query, 2).then(list => {
+                if (list && list[0] && list[0].videoId) return list[0].videoId;
+                throw new Error('empty');
+            })
+        ),
+        resolveVideoIdViaProxy(`https://corsproxy.io/?url=${encodeURIComponent(ytSearchUrl)}`),
+        resolveVideoIdViaProxy(`https://api.allorigins.win/raw?url=${encodeURIComponent(ytSearchUrl)}`),
+        resolveVideoIdViaProxy(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(ytSearchUrl)}`)
     ];
 
-    for (const proxyUrl of proxies) {
-        try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 4500);
-            const res = await fetch(proxyUrl, { signal: ctrl.signal });
-            clearTimeout(timer);
-            if (res.ok) {
-                const html = await res.text();
-                const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-                if (match && match[1]) {
-                    track.videoId = match[1];
-                    if (!track.thumb) track.thumb = `https://i.ytimg.com/vi/${match[1]}/hqdefault.jpg`;
-                    return track.videoId;
-                }
-            }
-        } catch (e) {}
-    }
+    try {
+        const vid = await Promise.any(attempts);
+        if (vid) {
+            track.videoId = vid;
+            if (!track.thumb) track.thumb = `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+            return vid;
+        }
+    } catch (e) {}
 
     return null;
 };
