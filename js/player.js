@@ -215,43 +215,28 @@ window.initTrackStats = (id) => {
 // ============================================================
 
 const audioEl = document.getElementById('octave-audio') || new Audio();
+audioEl.removeAttribute('crossorigin');
 audioEl.preload = 'auto';
 audioEl.volume = window.OCTAVE.volume;
 
-let audioCtx = null;
-let analyserNode = null;
-let mediaSourceNode = null;
-let freqData = null;
+let loadedTrackKey = null;
+let audioUnlocked = false;
 
+// Unlock audio cleanly inside user gesture (NEVER bind createMediaElementSource so non-CORS streams never mute!)
 function initWebAudioTelemetry() {
-    if (audioCtx || !audioEl) return;
+    if (audioUnlocked) return;
+    audioUnlocked = true;
     try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        audioCtx = new Ctx();
-        analyserNode = audioCtx.createAnalyser();
-        analyserNode.fftSize = 256;
-        mediaSourceNode = audioCtx.createMediaElementSource(audioEl);
-        mediaSourceNode.connect(analyserNode);
-        analyserNode.connect(audioCtx.destination);
-        freqData = new Uint8Array(analyserNode.frequencyBinCount);
-    } catch (e) {
-        audioCtx = null;
-        analyserNode = null;
-    }
+        if (!KEEP_ALIVE_AUDIO.src) KEEP_ALIVE_AUDIO.src = SILENT_KEEP_ALIVE_MP3;
+        KEEP_ALIVE_AUDIO.play().catch(() => {});
+    } catch (e) {}
 }
 
+document.addEventListener('click', initWebAudioTelemetry, { once: true });
+document.addEventListener('touchstart', initWebAudioTelemetry, { once: true });
+
 function sampleRealtimeEnergy() {
-    if (!analyserNode || !freqData || window.OCTAVE.engineMode !== 'direct' || audioEl.paused) return null;
-    try {
-        analyserNode.getByteFrequencyData(freqData);
-        let sum = 0;
-        for (let i = 0; i < freqData.length; i++) sum += freqData[i];
-        const avg = sum / (freqData.length * 255);
-        return avg > 0.005 ? Math.min(0.99, Math.max(0.05, avg * 1.8)) : null;
-    } catch (e) {
-        return null;
-    }
+    return null;
 }
 
 // ============================================================
@@ -278,52 +263,55 @@ KEEP_ALIVE_AUDIO.loop = true;
 KEEP_ALIVE_AUDIO.volume = 0.01;
 const SILENT_KEEP_ALIVE_MP3 = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5LjI3LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIAD+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+AAAAAExhdmM1OS4yNwAAAAAAAAAAAAAAAAQAAgPIAAAAAAAAAAABIQQAAAAAAAAAAAAAAAAAAAAAA//MUZAAAAAGkAAAAAAAAA0gAAAAATEFNRTMuMTAwA8gAAAAAAgAAAEH//MUZBAAAAGkAAAAAAAAA0gAAAAAA//MUZCQAAAGkAAAAAAAAA0gAAAAAA//MUZGQAAAGkAAAAAAAAA0gAAAAAA';
 
+// Fast PARALLEL direct audio extractor for Chrome background native <audio> (never blocks playback!)
+async function extractDirectAudioParallel(videoId) {
+    if (!videoId) return null;
+    const tasks = [
+        ...PIPED_STREAM_NODES.map(async (base) => {
+            const data = await fetchJsonTimeout(`${base}/streams/${encodeURIComponent(videoId)}`, 2800);
+            if (data && Array.isArray(data.audioStreams) && data.audioStreams.length > 0) {
+                const sorted = [...data.audioStreams].filter(s => s.url).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+                const pick = sorted.find(s => (s.mimeType || '').includes('mp4')) || sorted[0];
+                if (pick && pick.url) return { url: pick.url, duration: data.duration || 0 };
+            }
+            throw new Error('empty');
+        }),
+        ...INVIDIOUS_STREAM_NODES.map(async (base) => {
+            const data = await fetchJsonTimeout(`${base}/api/v1/videos/${encodeURIComponent(videoId)}?fields=adaptiveFormats,lengthSeconds`, 2800);
+            if (data && Array.isArray(data.adaptiveFormats)) {
+                const audioOnly = data.adaptiveFormats
+                    .filter(f => f.url && (f.type || '').startsWith('audio/'))
+                    .sort((a, b) => parseInt(b.bitrate || 0, 10) - parseInt(a.bitrate || 0, 10));
+                if (audioOnly[0] && audioOnly[0].url) return { url: audioOnly[0].url, duration: data.lengthSeconds || 0 };
+            }
+            throw new Error('empty');
+        })
+    ];
+    try {
+        return await Promise.any(tasks);
+    } catch (e) {
+        return null;
+    }
+}
+
 window.resolveDirectAudioStream = async (track) => {
     if (!track) return null;
     if (track.streamUrl && (!track.streamExpiresAt || Date.now() < track.streamExpiresAt)) {
         return track.streamUrl;
     }
-
-    // 1. Ensure track has a real playable YouTube videoId (Piped -> Invidious -> CORS YT fallback)
     if (!track.videoId && !track.isRadio && typeof window.resolveVideoIdForTrack === 'function') {
         await window.resolveVideoIdForTrack(track);
         if (track.videoId) window.saveCache();
     }
-
-    // 2. Try fast direct audio stream extraction (enables native Chrome background <audio>!)
     if (track.videoId) {
-        for (const base of PIPED_STREAM_NODES) {
-            const data = await fetchJsonTimeout(`${base}/streams/${encodeURIComponent(track.videoId)}`, 2400);
-            if (data && Array.isArray(data.audioStreams) && data.audioStreams.length > 0) {
-                const sorted = [...data.audioStreams]
-                    .filter(s => s.url)
-                    .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-                const preferred = sorted.find(s => (s.mimeType || '').includes('mp4')) || sorted[0];
-                if (preferred && preferred.url) {
-                    track.streamUrl = preferred.url;
-                    track.streamExpiresAt = Date.now() + 90 * 60 * 1000;
-                    if (data.duration && !track.duration) track.duration = data.duration;
-                    return track.streamUrl;
-                }
-            }
-        }
-
-        for (const base of INVIDIOUS_STREAM_NODES) {
-            const data = await fetchJsonTimeout(`${base}/api/v1/videos/${encodeURIComponent(track.videoId)}?fields=adaptiveFormats,lengthSeconds`, 2400);
-            if (data && Array.isArray(data.adaptiveFormats)) {
-                const audioOnly = data.adaptiveFormats
-                    .filter(f => f.url && (f.type || '').startsWith('audio/'))
-                    .sort((a, b) => parseInt(b.bitrate || 0, 10) - parseInt(a.bitrate || 0, 10));
-                if (audioOnly[0] && audioOnly[0].url) {
-                    track.streamUrl = audioOnly[0].url;
-                    track.streamExpiresAt = Date.now() + 90 * 60 * 1000;
-                    if (data.lengthSeconds && !track.duration) track.duration = data.lengthSeconds;
-                    return track.streamUrl;
-                }
-            }
+        const res = await extractDirectAudioParallel(track.videoId);
+        if (res && res.url) {
+            track.streamUrl = res.url;
+            track.streamExpiresAt = Date.now() + 90 * 60 * 1000;
+            if (res.duration && !track.duration) track.duration = res.duration;
+            return track.streamUrl;
         }
     }
-
     return null;
 };
 
@@ -769,6 +757,36 @@ window.playPrev = () => {
 
 let playSequenceToken = 0;
 
+// Seamless Chrome background handoff: upgrades an active YouTube IFrame track to native <audio> when ready
+async function tryUpgradeToNativeAudio(track, token) {
+    if (!track || !track.videoId || track.isRadio) return;
+    const res = await extractDirectAudioParallel(track.videoId);
+    if (!res || !res.url || token !== playSequenceToken || !window.OCTAVE.isPlaying) return;
+    track.streamUrl = res.url;
+    track.streamExpiresAt = Date.now() + 90 * 60 * 1000;
+    if (res.duration && !track.duration) track.duration = res.duration;
+
+    // Only switch if still playing via iframe
+    if (window.OCTAVE.engineMode !== 'iframe') return;
+    try {
+        const resumeAt = (YTP && typeof YTP.getCurrentTime === 'function') ? (YTP.getCurrentTime() || 0) : 0;
+        audioEl.removeAttribute('crossorigin');
+        audioEl.src = res.url;
+        audioEl.volume = window.OCTAVE.muted ? 0 : window.OCTAVE.volume;
+        await audioEl.play();
+        if (resumeAt > 1 && isFinite(audioEl.duration) && resumeAt < audioEl.duration - 2) {
+            audioEl.currentTime = resumeAt;
+        }
+        window.OCTAVE.engineMode = 'direct';
+        try { if (YTP && typeof YTP.pauseVideo === 'function') YTP.pauseVideo(); } catch (e) {}
+        try { KEEP_ALIVE_AUDIO.pause(); } catch (e) {}
+        setEngineReadout('DIRECT AUDIO • CHROME BG');
+    } catch (e) {
+        // Keep playing seamlessly on YTP if direct stream fails
+        try { audioEl.pause(); } catch (err) {}
+    }
+}
+
 window.playTrackByIndex = async (index, autoplay = true) => {
     if (index < 0 || index >= window.OCTAVE.queue.length) return;
     const token = ++playSequenceToken;
@@ -779,6 +797,7 @@ window.playTrackByIndex = async (index, autoplay = true) => {
     window.OCTAVE.isTransitioning = autoplay;
 
     const id = track.videoId || track.id || track.title;
+    loadedTrackKey = id;
     window.initTrackStats(id);
     window.OCTAVE.playStats[id].plays++;
     if (!window.OCTAVE.sessionHistory.includes(id)) window.OCTAVE.sessionHistory.push(id);
@@ -799,61 +818,64 @@ window.playTrackByIndex = async (index, autoplay = true) => {
         return;
     }
 
+    // Unlock audio immediately inside user gesture
+    initWebAudioTelemetry();
     window.OCTAVE.isPlaying = true;
     syncPlayButtonUI();
     updateMediaSession(track);
     window.onLifecycleTrackStart(track);
-    window.setStatusBanner(`RESOLVING STREAM // ${track.author} — ${track.title}`);
+    window.setStatusBanner(`Loading: ${track.author} — ${track.title}`);
 
     try { audioEl.pause(); } catch (e) {}
     try { if (YTP && typeof YTP.pauseVideo === 'function') YTP.pauseVideo(); } catch (e) {}
 
-    const directUrl = await window.resolveDirectAudioStream(track);
-    if (token !== playSequenceToken) return;
-
-    if (directUrl) {
+    // PATH A: Track already has a direct audio URL (local file, radio, or cached direct stream) -> instant native <audio>!
+    const hasValidDirect = track.streamUrl && (!track.streamExpiresAt || Date.now() < track.streamExpiresAt);
+    if (hasValidDirect) {
         window.OCTAVE.engineMode = 'direct';
-        setEngineReadout(track.isRadio ? 'RADIO // DIRECT STREAM' : 'DAC-01 // CHROME BG AUDIO');
-        const bgEl = document.getElementById('tel-bg-mode');
-        if (bgEl) bgEl.textContent = 'CHROME BG';
-
+        setEngineReadout(track.isRadio ? 'LIVE RADIO • CHROME BG' : 'DIRECT AUDIO • CHROME BG');
         try {
-            if (!track.isLocalBlob && directUrl.startsWith('http')) {
-                audioEl.crossOrigin = 'anonymous';
-            } else {
-                audioEl.removeAttribute('crossorigin');
-            }
-            audioEl.src = directUrl;
+            audioEl.removeAttribute('crossorigin');
+            audioEl.src = track.streamUrl;
             audioEl.volume = window.OCTAVE.muted ? 0 : window.OCTAVE.volume;
-            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
             await audioEl.play();
             window.OCTAVE.isTransitioning = false;
-            window.setStatusBanner(`PLAYING // ${track.author} — ${track.title}`);
+            window.setStatusBanner(`Playing: ${track.author} — ${track.title}`);
             preloadNextTrackStream();
-            if (window.OCTAVE.queue.length - index <= 2 && typeof window.fetchAutoDjBatch === 'function') {
-                setTimeout(() => window.fetchAutoDjBatch(), 600);
-            }
             return;
         } catch (err) {
-            // Retry without CORS header if remote CDN blocks anonymous CORS (still plays in Chrome background!)
-            try {
-                audioEl.removeAttribute('crossorigin');
-                audioEl.src = directUrl;
-                await audioEl.play();
-                window.OCTAVE.isTransitioning = false;
-                window.setStatusBanner(`PLAYING // ${track.author} — ${track.title}`);
-                preloadNextTrackStream();
-                return;
-            } catch (err2) {}
+            track.streamUrl = null;
         }
     }
 
+    // PATH B: Resolve YouTube videoId fast in parallel if track came from iTunes/metadata
+    if (!track.videoId && typeof window.resolveVideoIdForTrack === 'function') {
+        await window.resolveVideoIdForTrack(track);
+        if (token !== playSequenceToken) return;
+        if (track.videoId) {
+            updateStageUI(track);
+            window.saveCache();
+        }
+    }
+
+    // PATH C: Play IMMEDIATELY via proven original YouTube IFrame Player (0ms extra wait!)
+    // AND upgrade silently to native <audio> in background for Chrome screen-off playback!
     if (track.videoId) {
         await engageIframeFallback(track);
-    } else {
-        engageSimulatedClock(track);
+        if (token === playSequenceToken && window.OCTAVE.isPlaying) {
+            tryUpgradeToNativeAudio(track, token);
+            preloadNextTrackStream();
+            if (window.OCTAVE.queue.length - index <= 2 && typeof window.fetchAutoDjBatch === 'function') {
+                setTimeout(() => window.fetchAutoDjBatch(), 800);
+            }
+        }
+        return;
     }
-    preloadNextTrackStream();
+
+    window.OCTAVE.isPlaying = false;
+    window.OCTAVE.isTransitioning = false;
+    syncPlayButtonUI();
+    window.setStatusBanner(`Could not find playable stream for "${track.title}"`);
 };
 
 window.playTrack = (track) => {
@@ -875,10 +897,10 @@ window.togglePlay = () => {
     if (window.OCTAVE.queue.length === 0) return;
     if (window.OCTAVE.currentIndex < 0) window.OCTAVE.currentIndex = 0;
 
-    // First-time play on an unloaded track starts full stream resolution
-    const hasLoadedDirect = window.OCTAVE.engineMode === 'direct' && Boolean(audioEl.src);
-    const hasLoadedIframe = window.OCTAVE.engineMode === 'iframe' && YTP;
-    if (!window.OCTAVE.isPlaying && !hasLoadedDirect && !hasLoadedIframe && window.OCTAVE.simTime === 0) {
+    // First-time play on an unloaded track starts full playback immediately
+    const currTrack = window.OCTAVE.queue[window.OCTAVE.currentIndex];
+    const currKey = currTrack ? (currTrack.videoId || currTrack.id || currTrack.title) : null;
+    if (!window.OCTAVE.isPlaying && loadedTrackKey !== currKey) {
         window.playTrackByIndex(window.OCTAVE.currentIndex, true);
         return;
     }
@@ -897,7 +919,6 @@ window.togglePlay = () => {
     } else {
         window.OCTAVE.isPlaying = true;
         if (window.OCTAVE.engineMode === 'direct') {
-            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
             audioEl.play().catch(() => {
                 window.playTrackByIndex(window.OCTAVE.currentIndex, true);
             });
