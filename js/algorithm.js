@@ -434,34 +434,31 @@ async function harvestTasteLockedCandidates(currentTrack) {
     const activeTag = topTags[0] || 'electronic';
     const seedArtist = topArtists[0] || (currentTrack ? currentTrack.author : 'Rival Consoles');
 
-    // Source 1: Audius Open Discovery API (Direct MP3 Streams, Genre/Artist Locked)
+    // Source 1: Taste-locked artist catalog via iTunes (always resolves real playable songs)
     try {
-        const audiusQ = encodeURIComponent(topTags.length > 0 ? `${activeTag}` : seedArtist);
-        const r = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${audiusQ}&limit=15&app_name=octave_audio`);
-        if (r.ok) {
-            const d = await r.json();
-            const rows = d.data || [];
-            rows.forEach(item => {
-                if (item && item.id && item.title && item.duration >= 95 && item.duration <= 660) {
-                    candidates.push({
-                        id: `audius_${item.id}`,
-                        audiusId: item.id,
-                        streamUrl: `https://discoveryprovider.audius.co/v1/tracks/${item.id}/stream?app_name=octave_audio`,
-                        videoId: null,
-                        title: item.title,
-                        author: (item.user && item.user.name) || 'Audius Artist',
-                        album: item.genre || 'AUDIUS OPEN',
-                        year: item.release_date ? String(item.release_date).slice(0, 4) : '2024',
-                        format: 'MP3 320',
-                        codec: '320 KBPS • AUDIUS DIRECT',
-                        duration: item.duration || 220,
-                        durationMs: (item.duration || 220) * 1000,
-                        thumb: (item.artwork && (item.artwork['480x480'] || item.artwork['150x150'])) || '',
-                        tags: [item.genre || activeTag],
-                        source: 'AUDIUS'
-                    });
-                }
-            });
+        for (const artistSeed of topArtists.slice(0, 2)) {
+            const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(artistSeed)}&entity=song&limit=6`);
+            if (r.ok) {
+                const d = await r.json();
+                (d.results || []).forEach(item => {
+                    if (item.trackName && item.artistName) {
+                        candidates.push({
+                            videoId: null,
+                            title: item.trackName,
+                            author: item.artistName,
+                            album: item.collectionName || '',
+                            year: item.releaseDate ? item.releaseDate.slice(0, 4) : '',
+                            format: 'AUDIO',
+                            codec: 'AUTO-DJ',
+                            duration: Math.round((item.trackTimeMillis || 210000) / 1000),
+                            durationMs: item.trackTimeMillis || 210000,
+                            thumb: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '500x500bb') : '',
+                            tags: [activeTag, item.primaryGenreName || ''].filter(Boolean),
+                            source: 'AUTO-DJ'
+                        });
+                    }
+                });
+            }
         }
     } catch (e) {}
 
@@ -670,54 +667,25 @@ window.runSurpriseMe = async () => {
 
     const discovered = [];
 
-    // 1. Audius Direct Streams
+    // Fetch real songs matching the Genrenator genre via iTunes Search (resolves to audio on play)
     try {
-        const r = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(genre)}&limit=6&app_name=octave_audio`);
-        if (r.ok) {
-            const d = await r.json();
-            (d.data || []).forEach(item => {
-                if (item && item.id && item.title) {
-                    discovered.push({
-                        id: `audius_${item.id}`,
-                        streamUrl: `https://discoveryprovider.audius.co/v1/tracks/${item.id}/stream?app_name=octave_audio`,
-                        videoId: null,
-                        title: item.title,
-                        author: (item.user && item.user.name) || 'Audius Artist',
-                        album: genre.toUpperCase(),
-                        year: item.release_date ? String(item.release_date).slice(0, 4) : '2024',
-                        format: 'MP3',
-                        codec: '320 KBPS • AUDIUS',
-                        duration: item.duration || 210,
-                        thumb: (item.artwork && item.artwork['480x480']) || '',
-                        tags: [genre],
-                        source: 'AUDIUS'
-                    });
-                }
-            });
-        }
-    } catch (e) {}
-
-    // 2. Openverse CC Audio
-    try {
-        const r = await fetch(`https://api.openverse.org/v1/audio/?q=${encodeURIComponent(genre)}&page_size=5`);
+        const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(genre)}&entity=song&limit=10`);
         if (r.ok) {
             const d = await r.json();
             (d.results || []).forEach(item => {
-                if (item && item.url && item.title) {
+                if (item && item.trackName && item.artistName) {
                     discovered.push({
-                        id: `ov_${item.id}`,
-                        streamUrl: item.url,
                         videoId: null,
-                        title: item.title,
-                        author: item.creator || 'Openverse CC',
-                        album: `${genre.toUpperCase()} // CC`,
-                        year: 'CC',
-                        format: (item.filetype || 'OGG').toUpperCase().slice(0, 4),
-                        codec: `OPENVERSE // ${(item.license || 'CC').toUpperCase()}`,
-                        duration: item.duration ? Math.round(item.duration / 1000) : 180,
-                        thumb: item.thumbnail || '',
+                        title: item.trackName,
+                        author: item.artistName,
+                        album: item.collectionName || genre,
+                        year: item.releaseDate ? item.releaseDate.slice(0, 4) : '',
+                        format: 'AUDIO',
+                        codec: 'SURPRISE MIX',
+                        duration: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : 210,
+                        thumb: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '500x500bb') : '',
                         tags: [genre],
-                        source: 'OPENVERSE'
+                        source: 'SURPRISE'
                     });
                 }
             });
