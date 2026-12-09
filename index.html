@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Doto:wght@500;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=11">
+    <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
     <div class="app-shell">
@@ -65,7 +65,11 @@
                 <header class="hero-header">
                     <div class="hero-brand-bar">
                         <div class="mobile-brand">
-                            <span class="mobile-brand-dot" aria-hidden="true"></span>
+                            <svg class="mobile-brand-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" stroke-dasharray="14 4 4 4"/>
+                                <circle cx="12" cy="12" r="5" stroke-opacity="0.5"/>
+                                <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+                            </svg>
                             <span class="mobile-brand-name">OCTAVE</span>
                         </div>
                         <div class="header-btn-group">
@@ -86,8 +90,28 @@
                     <div class="hero-top-row">
                         <div class="greeting-wrap">
                             <span class="status-pill" id="engine-status-readout" aria-hidden="true">DIRECT AUDIO • CHROME BG</span>
+                            <div class="hero-meta-line">
+                                <span class="hero-clock" id="hero-clock">00:00</span>
+                                <span class="hero-meta-sep" aria-hidden="true"></span>
+                                <span class="hero-session-tag" id="hero-session-tag">IDLE</span>
+                            </div>
                             <h1 class="greeting-title" id="greeting-title">Good evening</h1>
                         </div>
+                        <div class="hero-dial" aria-hidden="true">
+                            <svg class="hero-dial-svg" viewBox="0 0 100 100" fill="none">
+                                <circle class="dial-outer" cx="50" cy="50" r="46" stroke="#ffffff" stroke-width="0.9" stroke-dasharray="18 7 4 7 28 7"/>
+                                <circle class="dial-mid" cx="50" cy="50" r="34" stroke="#ffffff" stroke-width="0.7" stroke-opacity="0.45" stroke-dasharray="2 5"/>
+                                <circle class="dial-inner" cx="50" cy="50" r="18" stroke="#ffffff" stroke-width="1" stroke-dasharray="10 6"/>
+                                <line x1="50" y1="2" x2="50" y2="10" stroke="#ffffff" stroke-width="1.2"/>
+                                <line x1="50" y1="90" x2="50" y2="98" stroke="#ffffff" stroke-width="1.2"/>
+                                <circle class="dial-core" cx="50" cy="50" r="3" fill="#ffffff"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="hero-ruler" aria-hidden="true">
+                        <span class="hero-ruler-ticks"></span>
+                        <span class="hero-ruler-pulse"></span>
                     </div>
                 </header>
 
@@ -326,11 +350,24 @@
                 </header>
 
                 <div class="np-art-wrap">
-                    <div class="np-art-card" id="stage-art-frame">
-                        <div class="artwork-svg-layer" id="stage-art-svg"></div>
-                        <img class="artwork-img-layer" id="stage-art-img" alt="Album Cover">
+                    <svg class="np-glyph-ring" viewBox="0 0 420 420" fill="none" aria-hidden="true">
+                        <circle class="np-glyph-arc-a" cx="210" cy="210" r="202" stroke="#ffffff" stroke-width="1" stroke-opacity="0.32" stroke-dasharray="68 18 14 18 96 22"/>
+                        <circle class="np-glyph-arc-b" cx="210" cy="210" r="188" stroke="#ffffff" stroke-width="0.8" stroke-opacity="0.22" stroke-dasharray="2 8"/>
+                        <path d="M210 2V12M210 408V418M2 210H12M408 210H418" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.55"/>
+                    </svg>
+                    <div class="np-art-stage">
+                        <span class="vf-corner vf-tl" aria-hidden="true"></span>
+                        <span class="vf-corner vf-tr" aria-hidden="true"></span>
+                        <span class="vf-corner vf-bl" aria-hidden="true"></span>
+                        <span class="vf-corner vf-br" aria-hidden="true"></span>
+                        <div class="np-art-card" id="stage-art-frame">
+                            <div class="artwork-svg-layer" id="stage-art-svg"></div>
+                            <img class="artwork-img-layer" id="stage-art-img" alt="Album Cover">
+                        </div>
                     </div>
                 </div>
+
+                <div class="np-spectrum" id="np-spectrum" aria-hidden="true"></div>
 
                 <div class="np-meta-row">
                     <div class="np-titles">
@@ -622,9 +659,41 @@
                 }).observe(fullPlayer, { attributes: true, attributeFilter: ['class'] });
             }
 
+            const spectrum = document.getElementById('np-spectrum');
+            if (spectrum && !spectrum.childElementCount) {
+                const count = 28;
+                const mid = (count - 1) / 2;
+                for (let i = 0; i < count; i++) {
+                    const bar = document.createElement('span');
+                    const dist = Math.abs(i - mid) / mid;
+                    const peak = (1 - dist * 0.62) * (0.58 + ((i * 37) % 10) * 0.042);
+                    const dur = 0.52 + ((i * 19) % 9) * 0.075;
+                    const delay = -((i * 13) % 11) * 0.09;
+                    bar.style.setProperty('--bar-peak', peak.toFixed(2));
+                    bar.style.setProperty('--bar-dur', `${dur.toFixed(2)}s`);
+                    bar.style.setProperty('--bar-delay', `${delay.toFixed(2)}s`);
+                    spectrum.appendChild(bar);
+                }
+            }
+
+            const clockEl = document.getElementById('hero-clock');
+            const updateClock = () => {
+                if (!clockEl) return;
+                const d = new Date();
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                clockEl.textContent = `${hh}:${mm}`;
+            };
+            updateClock();
+            setInterval(updateClock, 15000);
+
+            const sessionTag = document.getElementById('hero-session-tag');
             const audio = document.getElementById('octave-audio');
             if (audio) {
-                const setPlayState = (playing) => document.body.classList.toggle('is-playing', playing);
+                const setPlayState = (playing) => {
+                    document.body.classList.toggle('is-playing', playing);
+                    if (sessionTag) sessionTag.textContent = playing ? 'ON AIR' : 'IDLE';
+                };
                 audio.addEventListener('play', () => setPlayState(true));
                 audio.addEventListener('playing', () => setPlayState(true));
                 audio.addEventListener('pause', () => setPlayState(false));
