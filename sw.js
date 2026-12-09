@@ -1,12 +1,13 @@
-const CACHE_NAME = 'octave-v4';
+const CACHE_NAME = 'octave-v5';
 const APP_ASSETS = [
     '/',
     '/index.html',
     '/css/style.css',
-    '/css/routing.css',
-    '/js/app.js',
-    '/js/player.js',
+    '/js/identity.js',
+    '/js/graph.js',
     '/js/algorithm.js',
+    '/js/player.js',
+    '/js/app.js',
     '/logo.png'
 ];
 
