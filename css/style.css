@@ -39,6 +39,7 @@ html, body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
+    overscroll-behavior: none;
 }
 
 button { font-family: inherit; }
@@ -76,7 +77,7 @@ button { font-family: inherit; }
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    padding-bottom: 164px;
+    padding-bottom: 24px;
 }
 
 .main-scroll::-webkit-scrollbar { width: 3px; }
@@ -699,19 +700,17 @@ button { font-family: inherit; }
    ============================================================================ */
 
 .mini-player {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
     z-index: 40;
     border-radius: 0;
-    background: rgba(0, 0, 0, 0.9);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: var(--bg-base);
     border: none;
     border-top: 1px solid var(--rule);
     box-shadow: none;
     overflow: hidden;
+    contain: layout paint;
 }
 
 .mini-progress-track {
@@ -838,19 +837,17 @@ button { font-family: inherit; }
 
 /* BOTTOM NAVIGATION BAR */
 .bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
     z-index: 35;
     height: calc(58px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    background: rgba(0, 0, 0, 0.96);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: var(--bg-base);
     border-top: 1px dotted var(--rule);
+    contain: layout paint;
 }
 
 .bottom-nav-btn {
