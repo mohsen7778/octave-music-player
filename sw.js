@@ -1,13 +1,13 @@
-const CACHE_NAME = 'octave-v5';
+const CACHE_NAME = 'octave-v6';
 const APP_ASSETS = [
     '/',
     '/index.html',
-    '/css/style.css',
-    '/js/identity.js',
-    '/js/graph.js',
-    '/js/algorithm.js',
-    '/js/player.js',
-    '/js/app.js',
+    '/css/style.css?v=6',
+    '/js/identity.js?v=6',
+    '/js/graph.js?v=6',
+    '/js/algorithm.js?v=6',
+    '/js/player.js?v=6',
+    '/js/app.js?v=6',
     '/logo.png'
 ];
 
@@ -64,24 +64,14 @@ self.addEventListener('fetch', (event) => {
     const urlWithoutQuery = url.split('?')[0];
     const isAppAsset = cacheableUrls.has(url) || cacheableUrls.has(urlWithoutQuery);
 
+    // Network-first for app shell so UI/CSS updates appear immediately; cache fallback offline
     event.respondWith(
-        caches.match(event.request).then((cachedResponse) => {
-            const fetchPromise = fetch(event.request).then((networkResponse) => {
-                // Only write to cache for known static app shell files
-                if (isAppAsset && networkResponse && networkResponse.status === 200) {
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, networkResponse.clone());
-                    });
-                }
-                return networkResponse;
-            }).catch(() => {
-                // Network failed: fall back to cache if we have it
-                if (cachedResponse) return cachedResponse;
-                // Otherwise let it fail naturally
-            });
-
-            // Serve cache immediately (fast load), revalidate in background
-            return cachedResponse || fetchPromise;
-        })
+        fetch(event.request).then((networkResponse) => {
+            if (isAppAsset && networkResponse && networkResponse.status === 200) {
+                const clone = networkResponse.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return networkResponse;
+        }).catch(() => caches.match(event.request))
     );
 });
