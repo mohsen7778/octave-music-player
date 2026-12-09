@@ -562,6 +562,257 @@ async function renderInspectPanel() {
 }
 
 // ============================================================
+// SPOTIFY-STYLE ORANGE & WHITE UI LAYER OVERRIDES
+// ============================================================
+
+let activeSpotifyTab = 'home';
+let activeNpDrawer = 'queue';
+
+function renderExplorerTrackList(container, items, emptyMsg) {
+    if (!container) return;
+    if (!items || items.length === 0) {
+        container.innerHTML = `<div class="empty-msg">${window.escapeHTML(emptyMsg)}</div>`;
+        return;
+    }
+    container.innerHTML = '';
+    items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'track-row';
+        row.innerHTML = `
+            <div class="track-row-hit">
+                <div class="track-thumb">${window.getTrackArtHTML ? window.getTrackArtHTML(item) : ''}</div>
+                <div class="track-row-info">
+                    <div class="track-row-title">${window.escapeHTML(item.title)}</div>
+                    <div class="track-row-sub">${window.escapeHTML(item.author)} • ${window.escapeHTML(item.source || 'Open')}</div>
+                </div>
+            </div>
+            <div class="track-row-right">
+                <span class="track-dur">${item.isRadio ? 'LIVE' : window.formatTime(item.duration || 0)}</span>
+                <button type="button" class="row-mini-btn btn-exp-queue">+ Queue</button>
+            </div>
+        `;
+        row.querySelector('.track-row-hit').addEventListener('click', () => window.playTrack(item));
+        row.querySelector('.btn-exp-queue').addEventListener('click', () => {
+            window.OCTAVE.queue.push({ ...item });
+            window.saveCache();
+            window.renderQueue();
+            window.setStatusBanner(`Added to queue: ${item.title}`);
+        });
+        container.appendChild(row);
+    });
+}
+
+function buildMediaCard(track, onClick) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'media-card';
+    card.innerHTML = `
+        <div class="media-card-art">
+            ${window.getTrackArtHTML ? window.getTrackArtHTML(track) : ''}
+            <span class="media-card-play" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </span>
+        </div>
+        <div class="media-card-title">${window.escapeHTML(track.title)}</div>
+        <div class="media-card-sub">${window.escapeHTML(track.author)}</div>
+    `;
+    card.addEventListener('click', onClick);
+    return card;
+}
+
+window.renderHomeRails = () => {
+    const featRail = document.getElementById('home-featured-rail');
+    if (featRail) {
+        featRail.innerHTML = '';
+        (window.OCTAVE.queue || []).slice(0, 12).forEach((track, i) => {
+            featRail.appendChild(buildMediaCard(track, () => window.playTrackByIndex(i, true)));
+        });
+    }
+
+    const recentSec = document.getElementById('home-recent-section');
+    const recentRail = document.getElementById('home-recent-rail');
+    const recent = window.OCTAVE.recentPlayed || [];
+    if (recentSec && recentRail) {
+        if (recent.length > 0) {
+            recentSec.hidden = false;
+            recentRail.innerHTML = '';
+            recent.slice(0, 12).forEach(track => {
+                recentRail.appendChild(buildMediaCard(track, () => window.playTrack(track)));
+            });
+        } else {
+            recentSec.hidden = true;
+        }
+    }
+};
+
+async function hydrateHomeRadioRail() {
+    const rail = document.getElementById('home-radio-rail');
+    if (!rail) return;
+    const d = await fetchJsonSafe('https://somafm.com/channels.json', 4500);
+    const channels = (d && d.channels) || [];
+    if (channels.length === 0) {
+        rail.innerHTML = '<div class="empty-msg">Tap Radio to browse live commercial-free stations.</div>';
+        return;
+    }
+    rail.innerHTML = '';
+    channels.slice(0, 10).forEach(ch => {
+        const station = {
+            id: `somafm_${ch.id}`,
+            streamUrl: `https://ice1.somafm.com/${ch.id}-128-mp3`,
+            title: ch.title,
+            author: ch.genre || 'SomaFM Live',
+            album: 'SomaFM Radio',
+            year: 'LIVE',
+            format: 'LIVE',
+            codec: '128 KBPS • SOMAFM',
+            duration: 0,
+            isRadio: true,
+            thumb: ch.largeimage || ch.image || '',
+            source: 'SOMAFM'
+        };
+        rail.appendChild(buildMediaCard(station, () => window.playTrack(station)));
+    });
+}
+
+function openFullPlayer(drawerTab) {
+    const fp = document.getElementById('full-player');
+    if (fp) {
+        fp.classList.add('active');
+        fp.setAttribute('aria-hidden', 'false');
+    }
+    if (drawerTab) switchNpDrawer(drawerTab);
+}
+
+function closeFullPlayer() {
+    const fp = document.getElementById('full-player');
+    if (fp) {
+        fp.classList.remove('active');
+        fp.setAttribute('aria-hidden', 'true');
+    }
+}
+
+function switchTab(tab) {
+    activeSpotifyTab = tab;
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-tab') === tab);
+    });
+    document.querySelectorAll('.tab-view').forEach(view => {
+        const match = view.id === `view-${tab}`;
+        view.classList.toggle('is-active', match);
+        view.hidden = !match;
+    });
+    const scroller = document.getElementById('main-scroll');
+    if (scroller) scroller.scrollTop = 0;
+
+    if (tab === 'home' && window.renderHomeRails) window.renderHomeRails();
+    if (tab === 'radio') loadRadioDirectory(activeRadioSource);
+    if (tab === 'library') window.renderVaultPanel();
+}
+
+function switchNpDrawer(name) {
+    activeNpDrawer = name;
+    if (typeof activePanel !== 'undefined') activePanel = name;
+    document.querySelectorAll('[data-np-drawer]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-np-drawer') === name);
+    });
+    document.querySelectorAll('.np-drawer-pane').forEach(pane => {
+        const match = pane.id === `np-pane-${name}`;
+        pane.classList.toggle('is-active', match);
+        pane.hidden = !match;
+    });
+    const curr = window.OCTAVE.queue[window.OCTAVE.currentIndex];
+    if (name === 'lyrics' && curr) renderLyricsForTrack(curr, activeLyricLang);
+    if (name === 'inspect') renderInspectPanel();
+}
+
+window.onTimecodeUpdate = (currentSec) => {
+    if (activeNpDrawer !== 'lyrics' || activeLyricLang !== 'orig' || currentLyricsState.syncedLines.length === 0) return;
+    let activeIdx = -1;
+    for (let i = 0; i < currentLyricsState.syncedLines.length; i++) {
+        if (currentSec >= currentLyricsState.syncedLines[i].time) activeIdx = i;
+        else break;
+    }
+    const nodes = document.querySelectorAll('#lyrics-results .lyric-line');
+    nodes.forEach((n, idx) => {
+        const isCurr = idx === activeIdx;
+        if (n.classList.contains('is-current') !== isCurr) {
+            n.classList.toggle('is-current', isCurr);
+            if (isCurr) n.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+    });
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Compatibility styling for shared modal & inspector blocks in Spotify theme
+    const compat = document.createElement('style');
+    compat.textContent = `
+        .inspect-block { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+        .inspect-block-title { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #ff6a2b; margin-bottom: 8px; }
+        .inspect-kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .inspect-copy { font-size: 13px; line-height: 1.6; color: #b0b0bc; }
+        .mono-label { font-size: 11px; color: #767684; text-transform: uppercase; letter-spacing: 0.06em; }
+        .mono-value { font-size: 13px; font-weight: 700; color: #ffffff; margin-top: 2px; }
+        .chord-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 8px; }
+        .chord-cell { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px; text-align: center; }
+        .empty-readout { padding: 20px 10px; text-align: center; color: #b0b0bc; font-size: 13px; }
+        .search-field-wrap { display: flex; gap: 8px; }
+        .filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .mono-input { flex: 1; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: #0d0d0f; color: #fff; font-family: inherit; font-size: 13px; outline: none; }
+        .mono-input:focus { border-color: #f43e01; }
+        .pill-btn { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.08); color: #fff; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .pill-btn:hover { background: linear-gradient(135deg, #f43e01 0%, #ff6a2b 100%); border-color: transparent; }
+    `;
+    document.head.appendChild(compat);
+
+    const hour = new Date().getHours();
+    const greetEl = document.getElementById('greeting-title');
+    if (greetEl) greetEl.textContent = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    document.getElementById('mini-open-full')?.addEventListener('click', () => openFullPlayer());
+    document.getElementById('close-fp')?.addEventListener('click', closeFullPlayer);
+
+    document.querySelectorAll('[data-np-drawer]').forEach(btn => {
+        btn.addEventListener('click', () => switchNpDrawer(btn.getAttribute('data-np-drawer')));
+    });
+
+    document.getElementById('quick-liked')?.addEventListener('click', () => {
+        activeVaultTab = 'saved';
+        switchTab('library');
+    });
+    document.getElementById('quick-autodj')?.addEventListener('click', () => window.fetchAutoDjBatch?.());
+    document.getElementById('quick-radio')?.addEventListener('click', () => switchTab('radio'));
+    document.getElementById('quick-surprise')?.addEventListener('click', () => window.runSurpriseMe?.());
+    document.getElementById('btn-open-queue-sheet')?.addEventListener('click', () => openFullPlayer('queue'));
+    document.getElementById('btn-more-radio')?.addEventListener('click', () => switchTab('radio'));
+    document.getElementById('btn-autodj-home')?.addEventListener('click', () => window.fetchAutoDjBatch?.());
+    document.getElementById('sidebar-autodj')?.addEventListener('click', () => window.fetchAutoDjBatch?.());
+    document.getElementById('sidebar-surprise')?.addEventListener('click', () => window.runSurpriseMe?.());
+    document.getElementById('sidebar-local')?.addEventListener('click', () => document.getElementById('local-audio-input')?.click());
+
+    window.onTrackChanged = (track) => {
+        if (activeNpDrawer === 'lyrics') renderLyricsForTrack(track, activeLyricLang);
+        if (activeNpDrawer === 'inspect') renderInspectPanel();
+    };
+
+    document.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.key === 'Escape') closeFullPlayer();
+        if (e.key === '/') {
+            closeFullPlayer();
+            switchTab('search');
+        }
+    });
+
+    window.renderHomeRails();
+    hydrateHomeRadioRail();
+});
+
+// ============================================================
 // 5. VAULT & PLAYLIST MANAGER + MODALS
 // ============================================================
 
@@ -571,9 +822,74 @@ window.renderVaultPanel = () => {
 
     if (activeVaultTab === 'saved') {
         const saved = Object.values(window.OCTAVE.liked || {});
-        renderExplorerTrackList(container, saved, 'NO SAVED TRACKS IN VAULT.');
+        renderExplorerTrackList(container, saved, 'No liked songs yet. Tap the heart on any track to save it.');
         return;
     }
+
+    if (activeVaultTab === 'taste') {
+        const tp = window.OCTAVE.tasteProfile || {};
+        const topArtists = window.getTopTasteArtists ? window.getTopTasteArtists(8) : [];
+        const topTags = window.getTopTasteTags ? window.getTopTasteTags(8) : [];
+        const zones = Object.entries(window.OCTAVE.skipZones || {});
+        container.innerHTML = `
+            <div class="info-card">
+                <div class="info-card-title">Your Taste Profile</div>
+                <div class="info-kv-grid">
+                    <div><div class="info-k">Energy</div><div class="info-v">${(tp.energy ?? 0.5).toFixed(2)}</div></div>
+                    <div><div class="info-k">Valence</div><div class="info-v">${(tp.valence ?? 0.5).toFixed(2)}</div></div>
+                    <div><div class="info-k">Target BPM</div><div class="info-v">${Math.round(tp.tempo || 120)} BPM</div></div>
+                    <div><div class="info-k">Completed</div><div class="info-v">${tp.totalCompleted || 0}</div></div>
+                </div>
+            </div>
+            <div class="info-card">
+                <div class="info-card-title">Taste Graph Nodes</div>
+                <p class="info-copy"><strong>Artists:</strong> ${window.escapeHTML(topArtists.join(', ') || 'Play tracks to train your taste graph.')}</p>
+                <p class="info-copy" style="margin-top:8px;"><strong>Genres:</strong> ${window.escapeHTML(topTags.join(', ') || 'electronic, idm, ambient')}</p>
+                <p class="info-copy" style="margin-top:8px;"><strong>Skip Zones Learned:</strong> ${zones.length}</p>
+            </div>
+        `;
+        return;
+    }
+
+    const plsAll = Object.entries(window.OCTAVE.playlists || {});
+    if (plsAll.length === 0) {
+        container.innerHTML = '<div class="empty-msg">No playlists yet. Tap "+ Playlist" or "YT Import" above.</div>';
+        return;
+    }
+    container.innerHTML = '';
+    plsAll.forEach(([name, tracks]) => {
+        const row = document.createElement('div');
+        row.className = 'track-row';
+        row.innerHTML = `
+            <div class="track-row-hit">
+                <div class="track-thumb" style="display:flex;align-items:center;justify-content:center;background:var(--orange-grad);color:#fff;font-weight:800;">PL</div>
+                <div class="track-row-info">
+                    <div class="track-row-title">${window.escapeHTML(name)}</div>
+                    <div class="track-row-sub">${tracks.length} tracks</div>
+                </div>
+            </div>
+            <div class="track-row-right">
+                <button type="button" class="row-mini-btn btn-pl-play">Play</button>
+                <button type="button" class="row-mini-btn btn-pl-del">Delete</button>
+            </div>
+        `;
+        const loadPl = () => {
+            if (tracks.length === 0) return;
+            window.OCTAVE.queue = tracks.map(t => ({ ...t }));
+            window.saveCache();
+            window.renderQueue();
+            window.playTrackByIndex(0, true);
+        };
+        row.querySelector('.track-row-hit').addEventListener('click', loadPl);
+        row.querySelector('.btn-pl-play').addEventListener('click', loadPl);
+        row.querySelector('.btn-pl-del').addEventListener('click', () => {
+            delete window.OCTAVE.playlists[name];
+            window.saveCache();
+            window.renderVaultPanel();
+        });
+        container.appendChild(row);
+    });
+    return;
 
     const pls = Object.entries(window.OCTAVE.playlists || {});
     if (pls.length === 0) {
