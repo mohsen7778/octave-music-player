@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Doto:wght@500;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=12">
+    <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
     <div class="app-shell">
@@ -20,9 +20,7 @@
         <!-- DESKTOP SIDEBAR (AUTO-HIDES ON MOBILE) -->
         <aside class="desktop-sidebar" aria-label="Primary Navigation">
             <div class="brand-lockup">
-                <div class="brand-mark">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
-                </div>
+                <img src="logo.png" alt="Octave" class="brand-logo-img">
                 <span class="brand-name">Octave</span>
             </div>
 
@@ -65,11 +63,7 @@
                 <header class="hero-header">
                     <div class="hero-brand-bar">
                         <div class="mobile-brand">
-                            <svg class="mobile-brand-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                                <circle cx="12" cy="12" r="10" stroke-dasharray="14 4 4 4"/>
-                                <circle cx="12" cy="12" r="5" stroke-opacity="0.5"/>
-                                <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
-                            </svg>
+                            <img src="logo.png" alt="Octave" class="brand-logo-img mobile-logo-img">
                             <span class="mobile-brand-name">OCTAVE</span>
                         </div>
                         <div class="header-btn-group">
@@ -91,21 +85,37 @@
                         <div class="greeting-wrap">
                             <span class="status-pill" id="engine-status-readout" aria-hidden="true">DIRECT AUDIO • CHROME BG</span>
                             <div class="hero-meta-line">
-                                <span class="hero-clock" id="hero-clock">00:00</span>
+                                <span class="hero-clock" id="hero-clock">00:00:00</span>
                                 <span class="hero-meta-sep" aria-hidden="true"></span>
-                                <span class="hero-session-tag" id="hero-session-tag">IDLE</span>
+                                <span class="hero-session-tag" id="hero-session-tag">STANDBY</span>
+                                <span class="hero-meta-sep" aria-hidden="true"></span>
+                                <span class="hero-codec-tag" id="hero-codec-tag">AUDIO DIRECT</span>
                             </div>
                             <h1 class="greeting-title" id="greeting-title">Good evening</h1>
                         </div>
-                        <div class="hero-dial" aria-hidden="true">
-                            <svg class="hero-dial-svg" viewBox="0 0 100 100" fill="none">
-                                <circle class="dial-outer" cx="50" cy="50" r="46" stroke="#ffffff" stroke-width="0.9" stroke-dasharray="18 7 4 7 28 7"/>
-                                <circle class="dial-mid" cx="50" cy="50" r="34" stroke="#ffffff" stroke-width="0.7" stroke-opacity="0.45" stroke-dasharray="2 5"/>
-                                <circle class="dial-inner" cx="50" cy="50" r="18" stroke="#ffffff" stroke-width="1" stroke-dasharray="10 6"/>
-                                <line x1="50" y1="2" x2="50" y2="10" stroke="#ffffff" stroke-width="1.2"/>
-                                <line x1="50" y1="90" x2="50" y2="98" stroke="#ffffff" stroke-width="1.2"/>
-                                <circle class="dial-core" cx="50" cy="50" r="3" fill="#ffffff"/>
-                            </svg>
+                    </div>
+
+                    <!-- TECHNICAL SYSTEM TELEMETRY MATRIX -->
+                    <div class="hero-telemetry" aria-label="Audio Engine Telemetry">
+                        <div class="tel-cell">
+                            <span class="tel-k">BUFFER</span>
+                            <span class="tel-v" id="tel-buffer">00%</span>
+                        </div>
+                        <div class="tel-cell">
+                            <span class="tel-k">RATE</span>
+                            <span class="tel-v" id="tel-rate">1.00x</span>
+                        </div>
+                        <div class="tel-cell">
+                            <span class="tel-k">ART CACHE</span>
+                            <span class="tel-v" id="tel-cache">00</span>
+                        </div>
+                        <div class="tel-cell">
+                            <span class="tel-k">QUEUE</span>
+                            <span class="tel-v" id="tel-queue">00</span>
+                        </div>
+                        <div class="tel-cell">
+                            <span class="tel-k">SESSION</span>
+                            <span class="tel-v" id="tel-session">00:00</span>
                         </div>
                     </div>
 
@@ -116,6 +126,219 @@
                 </header>
 
                 <div class="home-sections">
+                    <!-- TECHNICAL USER PREFERENCES & SOUND PROFILE DECK -->
+                    <section class="feed-section tech-deck" id="tech-pref-deck">
+                        <div class="section-head">
+                            <h2>Sound Profile</h2>
+                            <button type="button" class="text-action-btn" id="btn-pref-collapse" aria-expanded="true">Minimize</button>
+                        </div>
+
+                        <div class="deck-tabs" role="tablist" aria-label="User Preferences">
+                            <button type="button" class="deck-tab is-active" data-deck-tab="taste" role="tab" aria-selected="true">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                                <span>Taste</span>
+                            </button>
+                            <button type="button" class="deck-tab" data-deck-tab="audio" role="tab" aria-selected="false">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                                <span>Audio</span>
+                            </button>
+                            <button type="button" class="deck-tab" data-deck-tab="system" role="tab" aria-selected="false">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="1"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+                                <span>System</span>
+                            </button>
+                            <button type="button" class="deck-tab" data-deck-tab="cache" role="tab" aria-selected="false">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                                <span>Cache</span>
+                            </button>
+                        </div>
+
+                        <div class="deck-body" id="deck-body">
+                            <!-- PANE: TASTE PREFERENCES -->
+                            <div class="deck-pane is-active" id="deck-pane-taste">
+                                <div class="pref-group">
+                                    <div class="pref-label-row">
+                                        <span class="pref-label">GENRE MATRIX</span>
+                                        <span class="pref-counter" id="pref-genre-count">0 SELECTED</span>
+                                    </div>
+                                    <div class="pref-matrix" id="pref-genres">
+                                        <button type="button" class="pref-chip" data-genre="Phonk">Phonk</button>
+                                        <button type="button" class="pref-chip" data-genre="Lo-Fi">Lo-Fi</button>
+                                        <button type="button" class="pref-chip" data-genre="Hip-Hop">Hip-Hop</button>
+                                        <button type="button" class="pref-chip" data-genre="R&B">R&amp;B</button>
+                                        <button type="button" class="pref-chip" data-genre="Synthwave">Synthwave</button>
+                                        <button type="button" class="pref-chip" data-genre="Indie">Indie</button>
+                                        <button type="button" class="pref-chip" data-genre="Electronic">Electronic</button>
+                                        <button type="button" class="pref-chip" data-genre="Ambient">Ambient</button>
+                                        <button type="button" class="pref-chip" data-genre="Rock">Rock</button>
+                                        <button type="button" class="pref-chip" data-genre="Jazz">Jazz</button>
+                                        <button type="button" class="pref-chip" data-genre="Pop">Pop</button>
+                                        <button type="button" class="pref-chip" data-genre="House">House</button>
+                                        <button type="button" class="pref-chip" data-genre="Acoustic">Acoustic</button>
+                                        <button type="button" class="pref-chip" data-genre="Classical">Classical</button>
+                                    </div>
+                                </div>
+
+                                <div class="pref-group">
+                                    <div class="pref-label-row">
+                                        <span class="pref-label">MOOD &amp; ENERGY</span>
+                                    </div>
+                                    <div class="pref-matrix" id="pref-moods">
+                                        <button type="button" class="pref-chip" data-mood="Late Night">Late Night</button>
+                                        <button type="button" class="pref-chip" data-mood="Focus">Focus</button>
+                                        <button type="button" class="pref-chip" data-mood="High Energy">High Energy</button>
+                                        <button type="button" class="pref-chip" data-mood="Chill">Chill</button>
+                                        <button type="button" class="pref-chip" data-mood="Melancholic">Melancholic</button>
+                                        <button type="button" class="pref-chip" data-mood="Workout">Workout</button>
+                                    </div>
+                                </div>
+
+                                <div class="pref-group">
+                                    <div class="pref-label-row">
+                                        <span class="pref-label">TEXTURE &amp; ERA</span>
+                                    </div>
+                                    <div class="pref-matrix" id="pref-styles">
+                                        <button type="button" class="pref-chip" data-style="Any">Any</button>
+                                        <button type="button" class="pref-chip" data-style="Slowed">Slowed</button>
+                                        <button type="button" class="pref-chip" data-style="Instrumental">Instrumental</button>
+                                        <button type="button" class="pref-chip" data-style="90s">90s</button>
+                                        <button type="button" class="pref-chip" data-style="2000s">2000s</button>
+                                        <button type="button" class="pref-chip" data-style="Acoustic">Unplugged</button>
+                                    </div>
+                                </div>
+
+                                <div class="pref-footer-row">
+                                    <span class="pref-signature" id="pref-signature">PROFILE READY · SELECT YOUR SOUND</span>
+                                    <button type="button" class="pref-cta-btn" id="btn-play-my-vibe">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                                        <span>Tune Feed</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- PANE: AUDIO ENGINE -->
+                            <div class="deck-pane" id="deck-pane-audio" hidden>
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Playback Rate</span>
+                                        <span class="pref-row-sub">Real-time transport tempo control</span>
+                                    </div>
+                                    <div class="seg-group" id="pref-speed-group">
+                                        <button type="button" class="seg-btn" data-rate="0.75">0.75x</button>
+                                        <button type="button" class="seg-btn" data-rate="0.85">0.85x</button>
+                                        <button type="button" class="seg-btn is-active" data-rate="1">1.00x</button>
+                                        <button type="button" class="seg-btn" data-rate="1.15">1.15x</button>
+                                        <button type="button" class="seg-btn" data-rate="1.25">1.25x</button>
+                                    </div>
+                                </div>
+
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Analog Tape Pitch</span>
+                                        <span class="pref-row-sub">Unlock pitch when slowed for authentic vinyl drop</span>
+                                    </div>
+                                    <button type="button" class="switch-btn" id="toggle-tape-pitch" aria-pressed="false">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                        <span class="switch-label">OFF</span>
+                                    </button>
+                                </div>
+
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Output Gain Preset</span>
+                                        <span class="pref-row-sub">Direct hardware audio output level</span>
+                                    </div>
+                                    <div class="seg-group" id="pref-vol-group">
+                                        <button type="button" class="seg-btn" data-vol="0.25">25%</button>
+                                        <button type="button" class="seg-btn" data-vol="0.5">50%</button>
+                                        <button type="button" class="seg-btn" data-vol="0.78">78%</button>
+                                        <button type="button" class="seg-btn" data-vol="1">100%</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- PANE: SYSTEM & INTERFACE -->
+                            <div class="deck-pane" id="deck-pane-system" hidden>
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Monochrome Artwork</span>
+                                        <span class="pref-row-sub">Render album covers in high-contrast B&amp;W</span>
+                                    </div>
+                                    <button type="button" class="switch-btn" id="toggle-mono-art" aria-pressed="false">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                        <span class="switch-label">OFF</span>
+                                    </button>
+                                </div>
+
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Kinetic Visualizers</span>
+                                        <span class="pref-row-sub">Orbital rings, acoustic spectrum, and motion</span>
+                                    </div>
+                                    <button type="button" class="switch-btn is-on" id="toggle-motion" aria-pressed="true">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                        <span class="switch-label">ON</span>
+                                    </button>
+                                </div>
+
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Auto-Scroll Titles</span>
+                                        <span class="pref-row-sub">Marquee scroll when song names exceed width</span>
+                                    </div>
+                                    <button type="button" class="switch-btn is-on" id="toggle-marquee" aria-pressed="true">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                        <span class="switch-label">ON</span>
+                                    </button>
+                                </div>
+
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Lifetime Plays Logged</span>
+                                        <span class="pref-row-sub">Local device playback telemetry counter</span>
+                                    </div>
+                                    <span class="pref-stat-readout" id="pref-total-plays">0000</span>
+                                </div>
+                            </div>
+
+                            <!-- PANE: CACHE & STORAGE -->
+                            <div class="deck-pane" id="deck-pane-cache" hidden>
+                                <div class="pref-row">
+                                    <div class="pref-row-meta">
+                                        <span class="pref-row-title">Artwork Disk Cache</span>
+                                        <span class="pref-row-sub">Save song covers locally for instant UI loading</span>
+                                    </div>
+                                    <button type="button" class="switch-btn is-on" id="toggle-art-cache" aria-pressed="true">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                        <span class="switch-label">ON</span>
+                                    </button>
+                                </div>
+
+                                <div class="cache-stats-grid">
+                                    <div class="cache-stat">
+                                        <span class="tel-k">CACHED COVERS</span>
+                                        <span class="tel-v" id="cache-stat-images">00</span>
+                                    </div>
+                                    <div class="cache-stat">
+                                        <span class="tel-k">SAVED SEARCHES</span>
+                                        <span class="tel-v" id="cache-stat-searches">00</span>
+                                    </div>
+                                    <div class="cache-stat">
+                                        <span class="tel-k">ENGINE</span>
+                                        <span class="tel-v" id="cache-stat-engine">CACHE API</span>
+                                    </div>
+                                </div>
+
+                                <div class="pref-footer-row">
+                                    <button type="button" class="text-action-btn" id="btn-warm-cache">Preload Visible Art</button>
+                                    <div class="cache-btn-group">
+                                        <button type="button" class="text-action-btn" id="btn-clear-search-hist">Clear History</button>
+                                        <button type="button" class="text-action-btn" id="btn-clear-art-cache">Flush Art Cache</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     <section class="feed-section">
                         <div class="section-head">
                             <h2>Featured</h2>
@@ -202,13 +425,36 @@
             <!-- TAB: SEARCH -->
             <section class="tab-view" id="view-search" hidden>
                 <div class="page-header">
-                    <h1>Search</h1>
+                    <div class="search-head-row">
+                        <h1>Search</h1>
+                        <button type="button" class="text-action-btn" id="btn-toggle-history" hidden>History</button>
+                    </div>
                     <div class="search-bar-wrap">
                         <svg class="search-bar-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
                         <input type="search" id="search-input" class="search-input" placeholder="Tracks, artists, albums..." autocomplete="off">
                         <button type="button" class="search-go-btn" id="btn-search-go">Search</button>
                     </div>
                 </div>
+
+                <!-- RECENTLY SEARCHED QUERIES & SONGS -->
+                <div class="recent-search-panel" id="recent-search-panel" hidden>
+                    <div class="recent-block" id="recent-queries-block" hidden>
+                        <div class="recent-head">
+                            <span class="pref-label">RECENT QUERIES</span>
+                            <button type="button" class="text-action-btn" id="btn-clear-recent-queries">Clear</button>
+                        </div>
+                        <div class="recent-query-row" id="recent-queries-list"></div>
+                    </div>
+
+                    <div class="recent-block" id="recent-tracks-block" hidden>
+                        <div class="recent-head">
+                            <span class="pref-label">RECENTLY SEARCHED SONGS</span>
+                            <button type="button" class="text-action-btn" id="btn-clear-recent-tracks">Clear</button>
+                        </div>
+                        <div class="track-list" id="recent-searched-tracks"></div>
+                    </div>
+                </div>
+
                 <div class="track-list padded-list" id="search-results">
                     <div class="empty-msg">Search tracks, artists, or albums.</div>
                 </div>
@@ -676,26 +922,693 @@
                 }
             }
 
-            const clockEl = document.getElementById('hero-clock');
-            const updateClock = () => {
-                if (!clockEl) return;
-                const d = new Date();
-                const hh = String(d.getHours()).padStart(2, '0');
-                const mm = String(d.getMinutes()).padStart(2, '0');
-                clockEl.textContent = `${hh}:${mm}`;
-            };
-            updateClock();
-            setInterval(updateClock, 15000);
+            const PREFS_KEY = 'octave_user_prefs_v1';
+            const RECENT_Q_KEY = 'octave_recent_queries_v1';
+            const RECENT_T_KEY = 'octave_recent_search_tracks_v1';
+            const ART_INDEX_KEY = 'octave_art_cache_index_v1';
+            const PLAYS_KEY = 'octave_total_plays_v1';
+            const ART_CACHE_NAME = 'octave-art-cache-v1';
 
-            const sessionTag = document.getElementById('hero-session-tag');
+            const loadJSON = (k, fallback) => {
+                try {
+                    const v = localStorage.getItem(k);
+                    return v ? JSON.parse(v) : fallback;
+                } catch (_) {
+                    return fallback;
+                }
+            };
+            const saveJSON = (k, v) => {
+                try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+            };
+
+            const prefs = Object.assign({
+                genres: ['Phonk', 'Lo-Fi'],
+                mood: 'Late Night',
+                style: 'Any',
+                rate: 1,
+                tapePitch: false,
+                monoArt: false,
+                motion: true,
+                marquee: true,
+                artCache: true,
+                deckCollapsed: false
+            }, loadJSON(PREFS_KEY, {}));
+
+            const persistPrefs = () => saveJSON(PREFS_KEY, prefs);
+
             const audio = document.getElementById('octave-audio');
+            const sessionTag = document.getElementById('hero-session-tag');
+            const heroCodecTag = document.getElementById('hero-codec-tag');
+            const telBuffer = document.getElementById('tel-buffer');
+            const telRate = document.getElementById('tel-rate');
+            const telCache = document.getElementById('tel-cache');
+            const telQueue = document.getElementById('tel-queue');
+            const telSession = document.getElementById('tel-session');
+            const cacheStatImages = document.getElementById('cache-stat-images');
+            const cacheStatSearches = document.getElementById('cache-stat-searches');
+            const cacheStatEngine = document.getElementById('cache-stat-engine');
+            const prefTotalPlays = document.getElementById('pref-total-plays');
+
+            // 1. CLOCK & LIVE TELEMETRY
+            const clockEl = document.getElementById('hero-clock');
+            const sessionStart = Date.now();
+            const updateClockAndTelemetry = () => {
+                const d = new Date();
+                if (clockEl) {
+                    const hh = String(d.getHours()).padStart(2, '0');
+                    const mm = String(d.getMinutes()).padStart(2, '0');
+                    const ss = String(d.getSeconds()).padStart(2, '0');
+                    clockEl.textContent = `${hh}:${mm}:${ss}`;
+                }
+                if (telSession) {
+                    const sec = Math.floor((Date.now() - sessionStart) / 1000);
+                    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                    const s = String(sec % 60).padStart(2, '0');
+                    telSession.textContent = `${m}:${s}`;
+                }
+                if (audio && telBuffer) {
+                    let pct = 0;
+                    if (audio.duration && isFinite(audio.duration) && audio.buffered.length) {
+                        const end = audio.buffered.end(audio.buffered.length - 1);
+                        pct = Math.min(100, Math.round((end / audio.duration) * 100));
+                    }
+                    telBuffer.textContent = `${String(pct).padStart(2, '0')}%`;
+                }
+            };
+            updateClockAndTelemetry();
+            setInterval(updateClockAndTelemetry, 1000);
+
+            const stageCodecEl = document.getElementById('stage-codec');
+            const syncCodec = () => {
+                if (stageCodecEl && heroCodecTag) {
+                    const txt = (stageCodecEl.textContent || '').trim();
+                    if (txt) heroCodecTag.textContent = txt.slice(0, 22);
+                }
+            };
+            syncCodec();
+            if (stageCodecEl) {
+                new MutationObserver(syncCodec).observe(stageCodecEl, { childList: true, characterData: true, subtree: true });
+            }
+
+            const queueListEl = document.getElementById('queue-list');
+            const updateQueueCount = () => {
+                if (!telQueue) return;
+                const count = queueListEl ? queueListEl.querySelectorAll('.track-row').length : 0;
+                telQueue.textContent = String(count).padStart(2, '0');
+            };
+            updateQueueCount();
+            if (queueListEl) {
+                new MutationObserver(updateQueueCount).observe(queueListEl, { childList: true, subtree: true });
+            }
+
+            // 2. ARTWORK DISK CACHE ENGINE (CACHE API + BLOB URL POOL)
+            const hasCacheAPI = 'caches' in window;
+            if (cacheStatEngine) cacheStatEngine.textContent = hasCacheAPI ? 'CACHE API' : 'HTTP CACHE';
+            let artIndex = loadJSON(ART_INDEX_KEY, []);
+            const blobPool = new Map();
+            const inflightArt = new Set();
+
+            const updateCacheCounters = () => {
+                const n = String(artIndex.length).padStart(2, '0');
+                if (telCache) telCache.textContent = n;
+                if (cacheStatImages) cacheStatImages.textContent = n;
+            };
+            updateCacheCounters();
+
+            const recordCachedArt = (url) => {
+                if (!artIndex.includes(url)) {
+                    artIndex.unshift(url);
+                    if (artIndex.length > 120) artIndex = artIndex.slice(0, 120);
+                    saveJSON(ART_INDEX_KEY, artIndex);
+                    updateCacheCounters();
+                }
+            };
+
+            const resolveCachedArt = async (url) => {
+                if (!url || !prefs.artCache) return null;
+                if (blobPool.has(url)) return blobPool.get(url);
+                if (!hasCacheAPI) return null;
+                try {
+                    const cache = await caches.open(ART_CACHE_NAME);
+                    const hit = await cache.match(url);
+                    if (hit && hit.type !== 'opaque' && hit.ok) {
+                        const blob = await hit.blob();
+                        const objUrl = URL.createObjectURL(blob);
+                        blobPool.set(url, objUrl);
+                        recordCachedArt(url);
+                        return objUrl;
+                    }
+                    if (inflightArt.has(url)) return null;
+                    inflightArt.add(url);
+                    try {
+                        const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+                        if (res.ok) {
+                            await cache.put(url, res.clone());
+                            const blob = await res.blob();
+                            const objUrl = URL.createObjectURL(blob);
+                            blobPool.set(url, objUrl);
+                            recordCachedArt(url);
+                            return objUrl;
+                        }
+                    } catch (_) {
+                        try {
+                            const opaqueRes = await fetch(url, { mode: 'no-cors', credentials: 'omit' });
+                            if (opaqueRes) {
+                                await cache.put(url, opaqueRes);
+                                recordCachedArt(url);
+                            }
+                        } catch (__) {}
+                    } finally {
+                        inflightArt.delete(url);
+                    }
+                } catch (_) {}
+                return null;
+            };
+
+            const processImageEl = (img) => {
+                if (!img || img.tagName !== 'IMG') return;
+                img.decoding = 'async';
+                const rawSrc = img.getAttribute('src') || '';
+                if (!rawSrc || rawSrc.startsWith('blob:') || rawSrc.startsWith('data:') || rawSrc.endsWith('logo.png')) return;
+                if (img.dataset.cachedSrc === rawSrc) return;
+                img.dataset.origSrc = rawSrc;
+                if (!prefs.artCache) return;
+                if (blobPool.has(rawSrc)) {
+                    img.dataset.cachedSrc = rawSrc;
+                    img.src = blobPool.get(rawSrc);
+                    return;
+                }
+                resolveCachedArt(rawSrc).then((objUrl) => {
+                    if (objUrl && img.dataset.origSrc === rawSrc) {
+                        img.dataset.cachedSrc = rawSrc;
+                        img.src = objUrl;
+                    }
+                });
+            };
+
+            const scanAllImages = (root = document.body) => {
+                root.querySelectorAll('img').forEach(processImageEl);
+            };
+            scanAllImages();
+
+            new MutationObserver((mutations) => {
+                mutations.forEach((m) => {
+                    if (m.type === 'attributes' && m.target.tagName === 'IMG') {
+                        processImageEl(m.target);
+                    } else if (m.type === 'childList') {
+                        m.addedNodes.forEach((node) => {
+                            if (node.nodeType !== 1) return;
+                            if (node.tagName === 'IMG') processImageEl(node);
+                            else if (node.querySelectorAll) node.querySelectorAll('img').forEach(processImageEl);
+                        });
+                    }
+                });
+            }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+
+            // 3. RECENTLY SEARCHED QUERIES & SONGS (SEARCH PAGE)
+            const searchInput = document.getElementById('search-input');
+            const searchGoBtn = document.getElementById('btn-search-go');
+            const searchResults = document.getElementById('search-results');
+            const recentPanel = document.getElementById('recent-search-panel');
+            const recentQueriesBlock = document.getElementById('recent-queries-block');
+            const recentQueriesList = document.getElementById('recent-queries-list');
+            const recentTracksBlock = document.getElementById('recent-tracks-block');
+            const recentTracksList = document.getElementById('recent-searched-tracks');
+            const toggleHistoryBtn = document.getElementById('btn-toggle-history');
+
+            let recentQueries = loadJSON(RECENT_Q_KEY, []);
+            let recentTracks = loadJSON(RECENT_T_KEY, []);
+            let forceShowHistory = false;
+
+            const updateSearchCounters = () => {
+                const total = recentQueries.length + recentTracks.length;
+                if (cacheStatSearches) cacheStatSearches.textContent = String(total).padStart(2, '0');
+            };
+
+            const triggerUnifiedSearch = (query) => {
+                if (!searchInput || !query) return;
+                const tabBtn = document.querySelector('[data-tab="search"]');
+                if (tabBtn && !document.getElementById('view-search')?.classList.contains('is-active')) {
+                    tabBtn.click();
+                }
+                searchInput.value = query;
+                searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+                forceShowHistory = false;
+                if (searchGoBtn) searchGoBtn.click();
+                else searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            };
+
+            const renderRecentSearch = () => {
+                updateSearchCounters();
+                const hasQueries = recentQueries.length > 0;
+                const hasTracks = recentTracks.length > 0;
+                const hasAny = hasQueries || hasTracks;
+                const hasQueryTyped = Boolean(searchInput && searchInput.value.trim().length > 0);
+                const hasLiveResults = Boolean(searchResults && searchResults.querySelector('.track-row'));
+
+                if (toggleHistoryBtn) {
+                    toggleHistoryBtn.hidden = !hasAny || (!hasQueryTyped && !hasLiveResults);
+                    toggleHistoryBtn.textContent = forceShowHistory ? 'Hide History' : `History (${recentTracks.length + recentQueries.length})`;
+                }
+
+                if (recentPanel) {
+                    recentPanel.hidden = !hasAny || ((hasQueryTyped || hasLiveResults) && !forceShowHistory);
+                }
+
+                if (recentQueriesBlock && recentQueriesList) {
+                    recentQueriesBlock.hidden = !hasQueries;
+                    recentQueriesList.textContent = '';
+                    recentQueries.forEach((q) => {
+                        const wrap = document.createElement('div');
+                        wrap.className = 'recent-q-item';
+
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'recent-q-btn';
+                        btn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg><span></span>`;
+                        btn.querySelector('span').textContent = q;
+                        btn.addEventListener('click', () => triggerUnifiedSearch(q));
+
+                        const del = document.createElement('button');
+                        del.type = 'button';
+                        del.className = 'recent-x-btn';
+                        del.setAttribute('aria-label', `Remove ${q}`);
+                        del.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+                        del.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            recentQueries = recentQueries.filter((x) => x !== q);
+                            saveJSON(RECENT_Q_KEY, recentQueries);
+                            renderRecentSearch();
+                        });
+
+                        wrap.appendChild(btn);
+                        wrap.appendChild(del);
+                        recentQueriesList.appendChild(wrap);
+                    });
+                }
+
+                if (recentTracksBlock && recentTracksList) {
+                    recentTracksBlock.hidden = !hasTracks;
+                    recentTracksList.textContent = '';
+                    recentTracks.forEach((t) => {
+                        const row = document.createElement('div');
+                        row.className = 'track-row recent-track-row';
+
+                        const hit = document.createElement('div');
+                        hit.className = 'track-row-hit';
+                        hit.setAttribute('role', 'button');
+                        hit.tabIndex = 0;
+
+                        const thumb = document.createElement('div');
+                        thumb.className = 'track-thumb';
+                        if (t.art) {
+                            const img = document.createElement('img');
+                            img.alt = t.title;
+                            img.src = blobPool.get(t.art) || t.art;
+                            thumb.appendChild(img);
+                            processImageEl(img);
+                        } else {
+                            thumb.innerHTML = `<div class="art-fallback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>`;
+                        }
+
+                        const info = document.createElement('div');
+                        info.className = 'track-row-info';
+                        const titleEl = document.createElement('div');
+                        titleEl.className = 'track-row-title';
+                        titleEl.textContent = t.title;
+                        const subEl = document.createElement('div');
+                        subEl.className = 'track-row-sub';
+                        subEl.textContent = t.sub || 'Saved search';
+                        info.appendChild(titleEl);
+                        info.appendChild(subEl);
+
+                        hit.appendChild(thumb);
+                        hit.appendChild(info);
+
+                        const openTrackSearch = () => {
+                            const cleanSub = (t.sub || '').split('•')[0].split('·')[0].trim();
+                            const query = cleanSub ? `${t.title} ${cleanSub}` : t.title;
+                            triggerUnifiedSearch(query);
+                        };
+                        hit.addEventListener('click', openTrackSearch);
+                        hit.addEventListener('keydown', (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                openTrackSearch();
+                            }
+                        });
+
+                        const right = document.createElement('div');
+                        right.className = 'track-row-right';
+                        if (t.dur) {
+                            const dur = document.createElement('span');
+                            dur.className = 'track-dur';
+                            dur.textContent = t.dur;
+                            right.appendChild(dur);
+                        }
+
+                        const rm = document.createElement('button');
+                        rm.type = 'button';
+                        rm.className = 'recent-x-btn';
+                        rm.setAttribute('aria-label', `Remove ${t.title}`);
+                        rm.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+                        rm.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            recentTracks = recentTracks.filter((x) => x.key !== t.key);
+                            saveJSON(RECENT_T_KEY, recentTracks);
+                            renderRecentSearch();
+                        });
+                        right.appendChild(rm);
+
+                        row.appendChild(hit);
+                        row.appendChild(right);
+                        recentTracksList.appendChild(row);
+                    });
+                }
+            };
+
+            const saveSearchQuery = (q) => {
+                const cleaned = (q || '').trim();
+                if (cleaned.length < 2) return;
+                recentQueries = [cleaned, ...recentQueries.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 10);
+                saveJSON(RECENT_Q_KEY, recentQueries);
+                renderRecentSearch();
+            };
+
+            if (searchGoBtn && searchInput) {
+                searchGoBtn.addEventListener('click', () => {
+                    forceShowHistory = false;
+                    saveSearchQuery(searchInput.value);
+                });
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        forceShowHistory = false;
+                        saveSearchQuery(searchInput.value);
+                    }
+                });
+                searchInput.addEventListener('input', () => {
+                    if (!searchInput.value.trim()) forceShowHistory = false;
+                    renderRecentSearch();
+                });
+            }
+
+            if (searchResults) {
+                searchResults.addEventListener('click', (e) => {
+                    const row = e.target.closest('.track-row');
+                    if (!row) return;
+                    const title = (row.querySelector('.track-row-title')?.textContent || '').trim();
+                    if (!title) return;
+                    const sub = (row.querySelector('.track-row-sub')?.textContent || '').trim();
+                    const dur = (row.querySelector('.track-dur')?.textContent || '').trim();
+                    const img = row.querySelector('.track-thumb img');
+                    const art = img ? (img.dataset.origSrc || img.getAttribute('src') || '') : '';
+                    const key = `${title.toLowerCase()}__${sub.toLowerCase()}`;
+                    const entry = { key, title, sub, dur, art: art.startsWith('blob:') ? '' : art, ts: Date.now() };
+                    recentTracks = [entry, ...recentTracks.filter((x) => x.key !== key)].slice(0, 12);
+                    saveJSON(RECENT_T_KEY, recentTracks);
+                    if (entry.art) resolveCachedArt(entry.art);
+                    renderRecentSearch();
+                });
+                new MutationObserver(renderRecentSearch).observe(searchResults, { childList: true });
+            }
+
+            if (toggleHistoryBtn) {
+                toggleHistoryBtn.addEventListener('click', () => {
+                    forceShowHistory = !forceShowHistory;
+                    renderRecentSearch();
+                });
+            }
+
+            document.getElementById('btn-clear-recent-queries')?.addEventListener('click', () => {
+                recentQueries = [];
+                saveJSON(RECENT_Q_KEY, recentQueries);
+                renderRecentSearch();
+                showCopyToast('Queries cleared');
+            });
+
+            document.getElementById('btn-clear-recent-tracks')?.addEventListener('click', () => {
+                recentTracks = [];
+                saveJSON(RECENT_T_KEY, recentTracks);
+                renderRecentSearch();
+                showCopyToast('Search songs cleared');
+            });
+
+            renderRecentSearch();
+
+            // 4. USER PREFERENCES DECK (TASTE, AUDIO, SYSTEM, CACHE)
+            const deckTabs = document.querySelectorAll('[data-deck-tab]');
+            const deckPanes = {
+                taste: document.getElementById('deck-pane-taste'),
+                audio: document.getElementById('deck-pane-audio'),
+                system: document.getElementById('deck-pane-system'),
+                cache: document.getElementById('deck-pane-cache')
+            };
+
+            deckTabs.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const target = btn.dataset.deckTab;
+                    deckTabs.forEach((b) => {
+                        const active = b === btn;
+                        b.classList.toggle('is-active', active);
+                        b.setAttribute('aria-selected', String(active));
+                    });
+                    Object.entries(deckPanes).forEach(([k, pane]) => {
+                        if (!pane) return;
+                        const active = k === target;
+                        pane.hidden = !active;
+                        pane.classList.toggle('is-active', active);
+                    });
+                });
+            });
+
+            const deckBody = document.getElementById('deck-body');
+            const deckTabsWrap = document.querySelector('.deck-tabs');
+            const collapseBtn = document.getElementById('btn-pref-collapse');
+            const applyDeckCollapse = () => {
+                if (deckBody) deckBody.hidden = prefs.deckCollapsed;
+                if (deckTabsWrap) deckTabsWrap.hidden = prefs.deckCollapsed;
+                if (collapseBtn) {
+                    collapseBtn.textContent = prefs.deckCollapsed ? 'Expand' : 'Minimize';
+                    collapseBtn.setAttribute('aria-expanded', String(!prefs.deckCollapsed));
+                }
+            };
+            applyDeckCollapse();
+            collapseBtn?.addEventListener('click', () => {
+                prefs.deckCollapsed = !prefs.deckCollapsed;
+                persistPrefs();
+                applyDeckCollapse();
+            });
+
+            const genreCountEl = document.getElementById('pref-genre-count');
+            const signatureEl = document.getElementById('pref-signature');
+
+            const syncTasteUI = () => {
+                document.querySelectorAll('#pref-genres [data-genre]').forEach((btn) => {
+                    btn.classList.toggle('is-active', prefs.genres.includes(btn.dataset.genre));
+                });
+                document.querySelectorAll('#pref-moods [data-mood]').forEach((btn) => {
+                    btn.classList.toggle('is-active', prefs.mood === btn.dataset.mood);
+                });
+                document.querySelectorAll('#pref-styles [data-style]').forEach((btn) => {
+                    btn.classList.toggle('is-active', prefs.style === btn.dataset.style);
+                });
+                if (genreCountEl) genreCountEl.textContent = `${prefs.genres.length} SELECTED`;
+                if (signatureEl) {
+                    const parts = [
+                        prefs.genres.slice(0, 2).join(' + '),
+                        prefs.mood,
+                        prefs.style !== 'Any' ? prefs.style : ''
+                    ].filter(Boolean);
+                    signatureEl.textContent = parts.length ? `PROFILE · ${parts.join(' · ').toUpperCase()}` : 'PROFILE READY · SELECT YOUR SOUND';
+                }
+            };
+            syncTasteUI();
+
+            document.querySelectorAll('#pref-genres [data-genre]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const g = btn.dataset.genre;
+                    if (prefs.genres.includes(g)) {
+                        prefs.genres = prefs.genres.filter((x) => x !== g);
+                    } else {
+                        prefs.genres = [...prefs.genres, g].slice(-5);
+                    }
+                    persistPrefs();
+                    syncTasteUI();
+                });
+            });
+
+            document.querySelectorAll('#pref-moods [data-mood]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    prefs.mood = prefs.mood === btn.dataset.mood ? '' : btn.dataset.mood;
+                    persistPrefs();
+                    syncTasteUI();
+                });
+            });
+
+            document.querySelectorAll('#pref-styles [data-style]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    prefs.style = btn.dataset.style;
+                    persistPrefs();
+                    syncTasteUI();
+                });
+            });
+
+            document.getElementById('btn-play-my-vibe')?.addEventListener('click', () => {
+                const pick = prefs.genres.length
+                    ? prefs.genres[Math.floor(Math.random() * prefs.genres.length)]
+                    : 'Electronic';
+                const queryParts = [pick, prefs.mood, prefs.style !== 'Any' ? prefs.style : ''].filter(Boolean);
+                const q = queryParts.join(' ');
+                saveSearchQuery(q);
+                triggerUnifiedSearch(q);
+            });
+
+            const setSwitchUI = (btn, on) => {
+                if (!btn) return;
+                btn.classList.toggle('is-on', on);
+                btn.setAttribute('aria-pressed', String(on));
+                const lbl = btn.querySelector('.switch-label');
+                if (lbl) lbl.textContent = on ? 'ON' : 'OFF';
+            };
+
+            const applyAudioPrefs = () => {
+                if (audio) {
+                    audio.playbackRate = Number(prefs.rate) || 1;
+                    const lockPitch = !prefs.tapePitch;
+                    if ('preservesPitch' in audio) audio.preservesPitch = lockPitch;
+                    if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = lockPitch;
+                    if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = lockPitch;
+                }
+                if (telRate) telRate.textContent = `${Number(prefs.rate || 1).toFixed(2)}x`;
+                document.querySelectorAll('#pref-speed-group [data-rate]').forEach((b) => {
+                    b.classList.toggle('is-active', Number(b.dataset.rate) === Number(prefs.rate));
+                });
+                setSwitchUI(document.getElementById('toggle-tape-pitch'), prefs.tapePitch);
+            };
+
+            const applySystemPrefs = () => {
+                document.body.classList.toggle('mono-art', Boolean(prefs.monoArt));
+                document.body.classList.toggle('reduce-fx', !prefs.motion);
+                document.body.classList.toggle('no-marquee', !prefs.marquee);
+                setSwitchUI(document.getElementById('toggle-mono-art'), prefs.monoArt);
+                setSwitchUI(document.getElementById('toggle-motion'), prefs.motion);
+                setSwitchUI(document.getElementById('toggle-marquee'), prefs.marquee);
+                setSwitchUI(document.getElementById('toggle-art-cache'), prefs.artCache);
+            };
+
+            applyAudioPrefs();
+            applySystemPrefs();
+
+            document.querySelectorAll('#pref-speed-group [data-rate]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    prefs.rate = Number(btn.dataset.rate);
+                    persistPrefs();
+                    applyAudioPrefs();
+                    showCopyToast(`Speed ${prefs.rate.toFixed(2)}x`);
+                });
+            });
+
+            document.querySelectorAll('#pref-vol-group [data-vol]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const v = Number(btn.dataset.vol);
+                    if (audio) audio.volume = v;
+                    const vf = document.getElementById('volume-fill');
+                    const vr = document.getElementById('volume-readout');
+                    if (vf) vf.style.width = `${Math.round(v * 100)}%`;
+                    if (vr) vr.textContent = `${Math.round(v * 100)}%`;
+                    document.querySelectorAll('#pref-vol-group [data-vol]').forEach((b) => b.classList.toggle('is-active', b === btn));
+                });
+            });
+
+            document.getElementById('toggle-tape-pitch')?.addEventListener('click', () => {
+                prefs.tapePitch = !prefs.tapePitch;
+                persistPrefs();
+                applyAudioPrefs();
+            });
+
+            document.getElementById('toggle-mono-art')?.addEventListener('click', () => {
+                prefs.monoArt = !prefs.monoArt;
+                persistPrefs();
+                applySystemPrefs();
+            });
+
+            document.getElementById('toggle-motion')?.addEventListener('click', () => {
+                prefs.motion = !prefs.motion;
+                persistPrefs();
+                applySystemPrefs();
+            });
+
+            document.getElementById('toggle-marquee')?.addEventListener('click', () => {
+                prefs.marquee = !prefs.marquee;
+                persistPrefs();
+                applySystemPrefs();
+            });
+
+            document.getElementById('toggle-art-cache')?.addEventListener('click', () => {
+                prefs.artCache = !prefs.artCache;
+                persistPrefs();
+                applySystemPrefs();
+                if (prefs.artCache) scanAllImages();
+            });
+
+            document.getElementById('btn-warm-cache')?.addEventListener('click', () => {
+                scanAllImages();
+                showCopyToast('Caching visible artwork');
+            });
+
+            document.getElementById('btn-clear-search-hist')?.addEventListener('click', () => {
+                recentQueries = [];
+                recentTracks = [];
+                saveJSON(RECENT_Q_KEY, recentQueries);
+                saveJSON(RECENT_T_KEY, recentTracks);
+                renderRecentSearch();
+                showCopyToast('Search history cleared');
+            });
+
+            document.getElementById('btn-clear-art-cache')?.addEventListener('click', async () => {
+                blobPool.forEach((u) => URL.revokeObjectURL(u));
+                blobPool.clear();
+                artIndex = [];
+                saveJSON(ART_INDEX_KEY, []);
+                if (hasCacheAPI) {
+                    try { await caches.delete(ART_CACHE_NAME); } catch (_) {}
+                }
+                updateCacheCounters();
+                showCopyToast('Art cache flushed');
+            });
+
+            // 5. PLAYBACK STATE & PLAY COUNTER HOOKS
+            let totalPlays = Number(localStorage.getItem(PLAYS_KEY) || 0);
+            const renderPlays = () => {
+                if (prefTotalPlays) prefTotalPlays.textContent = String(totalPlays).padStart(4, '0');
+            };
+            renderPlays();
+
+            let lastCountedSrc = '';
             if (audio) {
                 const setPlayState = (playing) => {
                     document.body.classList.toggle('is-playing', playing);
-                    if (sessionTag) sessionTag.textContent = playing ? 'ON AIR' : 'IDLE';
+                    if (sessionTag) sessionTag.textContent = playing ? 'ON AIR' : 'STANDBY';
                 };
-                audio.addEventListener('play', () => setPlayState(true));
-                audio.addEventListener('playing', () => setPlayState(true));
+                audio.addEventListener('loadedmetadata', applyAudioPrefs);
+                audio.addEventListener('play', () => {
+                    applyAudioPrefs();
+                    setPlayState(true);
+                    const cur = audio.currentSrc || audio.src || '';
+                    if (cur && cur !== lastCountedSrc) {
+                        lastCountedSrc = cur;
+                        totalPlays += 1;
+                        try { localStorage.setItem(PLAYS_KEY, String(totalPlays)); } catch (_) {}
+                        renderPlays();
+                    }
+                });
+                audio.addEventListener('playing', () => {
+                    applyAudioPrefs();
+                    setPlayState(true);
+                });
+                audio.addEventListener('waiting', () => {
+                    if (sessionTag) sessionTag.textContent = 'BUFFERING';
+                });
                 audio.addEventListener('pause', () => setPlayState(false));
                 audio.addEventListener('ended', () => setPlayState(false));
             }
