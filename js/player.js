@@ -272,44 +272,28 @@ async function fetchJsonTimeout(url, ms = 4000) {
     return null;
 }
 
+// Background keep-alive silent audio anchor (from original Brave/Chrome background engine)
+const KEEP_ALIVE_AUDIO = new Audio();
+KEEP_ALIVE_AUDIO.loop = true;
+KEEP_ALIVE_AUDIO.volume = 0.01;
+const SILENT_KEEP_ALIVE_MP3 = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5LjI3LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIAD+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+AAAAAExhdmM1OS4yNwAAAAAAAAAAAAAAAAQAAgPIAAAAAAAAAAABIQQAAAAAAAAAAAAAAAAAAAAAA//MUZAAAAAGkAAAAAAAAA0gAAAAATEFNRTMuMTAwA8gAAAAAAgAAAEH//MUZBAAAAGkAAAAAAAAA0gAAAAAA//MUZCQAAAGkAAAAAAAAA0gAAAAAA//MUZGQAAAGkAAAAAAAAA0gAAAAAA';
+
 window.resolveDirectAudioStream = async (track) => {
     if (!track) return null;
     if (track.streamUrl && (!track.streamExpiresAt || Date.now() < track.streamExpiresAt)) {
         return track.streamUrl;
     }
 
-    // 1. If we don't have a videoId yet, check Audius first for instant direct MP3 stream
-    if (!track.videoId && !track.isRadio) {
-        const q = encodeURIComponent(`${track.author || ''} ${track.title || ''}`.trim());
-        const audius = await fetchJsonTimeout(`https://discoveryprovider.audius.co/v1/tracks/search?query=${q}&limit=4&app_name=octave_audio`, 3000);
-        if (audius && Array.isArray(audius.data)) {
-            const normTitle = (track.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            const match = audius.data.find(item => {
-                const it = (item.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                return it && normTitle && (it.includes(normTitle) || normTitle.includes(it));
-            });
-            if (match && match.id) {
-                track.streamUrl = `https://discoveryprovider.audius.co/v1/tracks/${match.id}/stream?app_name=octave_audio`;
-                track.streamExpiresAt = Date.now() + 3600000;
-                track.source = track.source || 'AUDIUS DIRECT';
-                return track.streamUrl;
-            }
-        }
+    // 1. Ensure track has a real playable YouTube videoId (Piped -> Invidious -> CORS YT fallback)
+    if (!track.videoId && !track.isRadio && typeof window.resolveVideoIdForTrack === 'function') {
+        await window.resolveVideoIdForTrack(track);
+        if (track.videoId) window.saveCache();
     }
 
-    // 2. Resolve YouTube videoId if missing
-    if (!track.videoId && window.performSearch) {
-        const ytRes = await window.performSearch(`${track.author || ''} ${track.title || ''} audio`, 'youtube');
-        if (ytRes && ytRes.length > 0 && ytRes[0].videoId) {
-            track.videoId = ytRes[0].videoId;
-            if (!track.thumb && ytRes[0].thumb) track.thumb = ytRes[0].thumb;
-        }
-    }
-
-    // 3. Extract direct audio-only stream URL via Piped (plays in native <audio> in Chrome background!)
+    // 2. Try fast direct audio stream extraction (enables native Chrome background <audio>!)
     if (track.videoId) {
         for (const base of PIPED_STREAM_NODES) {
-            const data = await fetchJsonTimeout(`${base}/streams/${encodeURIComponent(track.videoId)}`, 3500);
+            const data = await fetchJsonTimeout(`${base}/streams/${encodeURIComponent(track.videoId)}`, 2400);
             if (data && Array.isArray(data.audioStreams) && data.audioStreams.length > 0) {
                 const sorted = [...data.audioStreams]
                     .filter(s => s.url)
@@ -324,9 +308,8 @@ window.resolveDirectAudioStream = async (track) => {
             }
         }
 
-        // 4. Fallback direct audio extraction via Invidious
         for (const base of INVIDIOUS_STREAM_NODES) {
-            const data = await fetchJsonTimeout(`${base}/api/v1/videos/${encodeURIComponent(track.videoId)}?fields=adaptiveFormats,lengthSeconds`, 3500);
+            const data = await fetchJsonTimeout(`${base}/api/v1/videos/${encodeURIComponent(track.videoId)}?fields=adaptiveFormats,lengthSeconds`, 2400);
             if (data && Array.isArray(data.adaptiveFormats)) {
                 const audioOnly = data.adaptiveFormats
                     .filter(f => f.url && (f.type || '').startsWith('audio/'))
@@ -370,14 +353,34 @@ const ytReadyPromise = new Promise(r => { ytReadyResolve = r; });
     document.head.appendChild(s);
 })();
 
+let playEnforcerTimer = null;
+function startAutoplayEnforcer() {
+    clearInterval(playEnforcerTimer);
+    let attempts = 0;
+    playEnforcerTimer = setInterval(() => {
+        attempts++;
+        if (!window.OCTAVE.isPlaying || window.OCTAVE.engineMode !== 'iframe' || attempts > 30) {
+            clearInterval(playEnforcerTimer);
+            return;
+        }
+        if (YTP && typeof YTP.getPlayerState === 'function') {
+            if (YTP.getPlayerState() === YT.PlayerState.PLAYING) {
+                clearInterval(playEnforcerTimer);
+                return;
+            }
+            try { YTP.playVideo(); } catch (e) {}
+        }
+    }, 250);
+}
+
 window.onYouTubeIframeAPIReady = () => {
     const host = document.createElement('div');
     host.id = 'yt-fallback-host';
-    host.style.cssText = 'position:fixed;width:2px;height:2px;left:-9999px;top:-9999px;opacity:0;pointer-events:none;';
+    host.style.cssText = 'position:fixed;width:200px;height:200px;left:-9999px;top:-9999px;opacity:0.01;pointer-events:none;z-index:-999;';
     document.body.appendChild(host);
     YTP = new YT.Player('yt-fallback-host', {
-        height: '2',
-        width: '2',
+        height: '200',
+        width: '200',
         playerVars: { autoplay: 1, controls: 0, playsinline: 1, enablejsapi: 1 },
         events: {
             onReady: (e) => {
@@ -386,10 +389,32 @@ window.onYouTubeIframeAPIReady = () => {
             },
             onStateChange: (e) => {
                 if (window.OCTAVE.engineMode !== 'iframe') return;
-                if (e.data === YT.PlayerState.ENDED) handleTrackEnded();
                 if (e.data === YT.PlayerState.PLAYING) {
                     window.OCTAVE.isPlaying = true;
+                    window.OCTAVE.isTransitioning = false;
+                    clearInterval(playEnforcerTimer);
+                    if (KEEP_ALIVE_AUDIO.paused) {
+                        if (!KEEP_ALIVE_AUDIO.src) KEEP_ALIVE_AUDIO.src = SILENT_KEEP_ALIVE_MP3;
+                        KEEP_ALIVE_AUDIO.play().catch(() => {});
+                    }
+                    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
                     syncPlayButtonUI();
+                } else if (e.data === YT.PlayerState.PAUSED) {
+                    if (window.OCTAVE.isTransitioning) {
+                        try { YTP.playVideo(); } catch (err) {}
+                        return;
+                    }
+                    window.OCTAVE.isPlaying = false;
+                    try { KEEP_ALIVE_AUDIO.pause(); } catch (err) {}
+                    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+                    syncPlayButtonUI();
+                } else if (e.data === YT.PlayerState.CUED || e.data === -1) {
+                    if (window.OCTAVE.isPlaying || window.OCTAVE.isTransitioning) {
+                        try { YTP.playVideo(); } catch (err) {}
+                        startAutoplayEnforcer();
+                    }
+                } else if (e.data === YT.PlayerState.ENDED) {
+                    handleTrackEnded();
                 }
             }
         }
@@ -643,36 +668,40 @@ audioEl.addEventListener('error', () => {
 
 async function engageIframeFallback(track) {
     window.OCTAVE.engineMode = 'iframe';
-    setEngineReadout('IFRAME // YT FALLBACK');
-    const bgEl = document.getElementById('tel-bg-mode');
-    if (bgEl) bgEl.textContent = 'YT FALLBACK';
+    setEngineReadout('AUDIO ENGINE • PLAYBACK ACTIVE');
     try { audioEl.pause(); } catch (e) {}
 
+    if (KEEP_ALIVE_AUDIO.paused) {
+        if (!KEEP_ALIVE_AUDIO.src) KEEP_ALIVE_AUDIO.src = SILENT_KEEP_ALIVE_MP3;
+        KEEP_ALIVE_AUDIO.play().catch(() => {});
+    }
+
     try {
-        await Promise.race([ytReadyPromise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3500))]);
-        if (YTP && typeof YTP.loadVideoById === 'function' && track && track.videoId) {
+        await Promise.race([ytReadyPromise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))]);
+        if (YTP && track && track.videoId) {
             YTP.setVolume(window.OCTAVE.muted ? 0 : Math.round(window.OCTAVE.volume * 100));
             YTP.loadVideoById({ videoId: track.videoId, startSeconds: 0 });
             YTP.playVideo();
+            startAutoplayEnforcer();
             window.OCTAVE.isPlaying = true;
             window.OCTAVE.isTransitioning = false;
             syncPlayButtonUI();
+            window.setStatusBanner(`Playing: ${track.author} — ${track.title}`);
             return;
         }
     } catch (e) {}
 
-    engageSimulatedClock(track);
+    window.OCTAVE.isPlaying = false;
+    window.OCTAVE.isTransitioning = false;
+    syncPlayButtonUI();
+    window.setStatusBanner(`Could not load audio stream for "${(track && track.title) || 'track'}"`);
 }
 
 function engageSimulatedClock(track) {
-    window.OCTAVE.engineMode = 'simulated';
-    window.OCTAVE.isPlaying = true;
+    window.OCTAVE.isPlaying = false;
     window.OCTAVE.isTransitioning = false;
-    setEngineReadout('DAC-01 // OFFLINE CLOCK');
-    const bgEl = document.getElementById('tel-bg-mode');
-    if (bgEl) bgEl.textContent = 'SIM CLOCK';
     syncPlayButtonUI();
-    window.setStatusBanner(`CLOCK ACTIVE // ${(track && track.title) || 'TRACK'} (DIRECT STREAM UNAVAILABLE)`);
+    window.setStatusBanner(`Stream unavailable for "${(track && track.title) || 'track'}"`);
 }
 
 function getNextIndex(respectRepeat = true) {
@@ -857,6 +886,8 @@ window.togglePlay = () => {
     if (window.OCTAVE.isPlaying) {
         window.OCTAVE.isPlaying = false;
         window.OCTAVE.isTransitioning = false;
+        clearInterval(playEnforcerTimer);
+        try { KEEP_ALIVE_AUDIO.pause(); } catch (e) {}
         if (window.OCTAVE.engineMode === 'direct') {
             try { audioEl.pause(); } catch (e) {}
         } else if (window.OCTAVE.engineMode === 'iframe' && YTP && typeof YTP.pauseVideo === 'function') {
@@ -871,7 +902,12 @@ window.togglePlay = () => {
                 window.playTrackByIndex(window.OCTAVE.currentIndex, true);
             });
         } else if (window.OCTAVE.engineMode === 'iframe' && YTP && typeof YTP.playVideo === 'function') {
+            if (!KEEP_ALIVE_AUDIO.src) KEEP_ALIVE_AUDIO.src = SILENT_KEEP_ALIVE_MP3;
+            KEEP_ALIVE_AUDIO.play().catch(() => {});
             try { YTP.playVideo(); } catch (e) {}
+            startAutoplayEnforcer();
+        } else {
+            window.playTrackByIndex(window.OCTAVE.currentIndex, true);
         }
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     }
