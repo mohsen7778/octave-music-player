@@ -52,22 +52,159 @@ async function fetchJsonSafe(url, timeoutMs = 4500) {
 
 window.searchSessionId = 0;
 
-const SEARCH_ENDPOINTS = [
-    { type: 'piped', url: 'https://pipedapi.privacydev.net' },
-    { type: 'piped', url: 'https://pipedapi.adminforge.de' },
-    { type: 'piped', url: 'https://pipedapi.kavin.rocks' },
-    { type: 'invidious', url: 'https://yewtu.be' },
+let LIVE_SEARCH_ENDPOINTS = [
     { type: 'invidious', url: 'https://inv.nadeko.net' },
+    { type: 'invidious', url: 'https://yewtu.be' },
     { type: 'invidious', url: 'https://invidious.nerdvpn.de' },
-    { type: 'invidious', url: 'https://invidious.flokinet.to' }
+    { type: 'invidious', url: 'https://invidious.perennialte.ch' },
+    { type: 'invidious', url: 'https://inv.tux.pizza' },
+    { type: 'piped', url: 'https://api.piped.private.coffee' },
+    { type: 'piped', url: 'https://pipedapi.kavin.rocks' },
+    { type: 'piped', url: 'https://pipedapi.privacydev.net' },
+    { type: 'piped', url: 'https://pipedapi.adminforge.de' }
 ];
+
+const SAAVN_MIRRORS = [
+    'https://saavn.dev',
+    'https://saavn.sumit.co',
+    'https://jiosaavn-api-privatecvc2.vercel.app'
+];
+
+// Auto-discover currently healthy HTTPS Invidious & Piped API nodes (cached 6h)
+(async function hydrateHealthyNodes() {
+    try {
+        const cached = JSON.parse(localStorage.getItem('octave_healthy_nodes_v1') || 'null');
+        if (cached && Array.isArray(cached.list) && cached.list.length > 0 && (Date.now() - cached.ts < 6 * 3600 * 1000)) {
+            LIVE_SEARCH_ENDPOINTS = cached.list;
+            return;
+        }
+    } catch (e) {}
+
+    const discovered = [];
+    try {
+        const inv = await fetchJsonSafe('https://api.invidious.io/instances.json?sort_by=health', 4500);
+        if (Array.isArray(inv)) {
+            inv.forEach(entry => {
+                const info = entry && entry[1];
+                if (info && info.type === 'https' && info.api === true && info.uri) {
+                    discovered.push({ type: 'invidious', url: info.uri.replace(/\/$/, '') });
+                }
+            });
+        }
+    } catch (e) {}
+
+    try {
+        const piped = await fetchJsonSafe('https://piped-instances.kavin.rocks/', 4500);
+        if (Array.isArray(piped)) {
+            piped.slice(0, 8).forEach(inst => {
+                if (inst && inst.api_url && inst.api_url.startsWith('https://')) {
+                    discovered.push({ type: 'piped', url: inst.api_url.replace(/\/$/, '') });
+                }
+            });
+        }
+    } catch (e) {}
+
+    if (discovered.length > 0) {
+        const seen = new Set();
+        LIVE_SEARCH_ENDPOINTS = [...discovered.slice(0, 12), ...LIVE_SEARCH_ENDPOINTS].filter(ep => {
+            if (seen.has(ep.url)) return false;
+            seen.add(ep.url);
+            return true;
+        });
+        try {
+            localStorage.setItem('octave_healthy_nodes_v1', JSON.stringify({ ts: Date.now(), list: LIVE_SEARCH_ENDPOINTS }));
+        } catch (e) {}
+    }
+})();
+
+function decodeHtmlEntities(str) {
+    if (!str) return '';
+    const el = document.createElement('textarea');
+    el.innerHTML = str;
+    return el.value;
+}
+
+function normalizeDedupKey(title, author) {
+    const t = String(title || '')
+        .toLowerCase()
+        .replace(/\(.*?\)|\[.*?\]/g, '')
+        .replace(/\b(official|audio|video|lyric|lyrics|hd|4k|explicit|clean|single|version|remaster|remastered|feat\.?|ft\.?)\b/gi, '')
+        .replace(/[^a-z0-9]/g, '');
+    const a = window.getPrimaryArtist(author || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return `${a}::${t}`;
+}
+
+function deduplicateTracks(tracks) {
+    const map = new Map();
+    for (const item of tracks) {
+        if (!item || !item.title) continue;
+        const key = normalizeDedupKey(item.title, item.author);
+        if (!key || key === '::') continue;
+        const score = (item.streamUrl ? 4 : 0) + (item.videoId ? 2 : 0) + (item.thumb ? 1 : 0);
+        const existing = map.get(key);
+        if (!existing || score > existing._score) {
+            // Preserve videoId or thumb from previous copy if missing on winner
+            const merged = existing
+                ? { ...item, videoId: item.videoId || existing.videoId, streamUrl: item.streamUrl || existing.streamUrl, thumb: item.thumb || existing.thumb }
+                : { ...item };
+            merged._score = score;
+            map.set(key, merged);
+        }
+    }
+    return Array.from(map.values()).map(({ _score, ...clean }) => clean);
+}
+
+// Fast 320kbps Direct Audio Search via JioSaavn Open Mirrors (native CORS + Chrome BG <audio>!)
+async function searchSaavnMirrors(query, limit = 12) {
+    const tasks = SAAVN_MIRRORS.map(async (base) => {
+        const d = await fetchJsonSafe(`${base}/api/search/songs?query=${encodeURIComponent(query)}&limit=${limit}`, 3500);
+        const list = (d && d.data && (d.data.results || d.data)) || (d && d.results) || [];
+        if (!Array.isArray(list) || list.length === 0) throw new Error('empty');
+
+        const parsed = list.map(song => {
+            const urls = Array.isArray(song.downloadUrl) ? song.downloadUrl : [];
+            const best = urls[urls.length - 1] || urls[0];
+            const streamUrl = (best && (best.url || best.link)) || null;
+            const imgs = Array.isArray(song.image) ? song.image : [];
+            const bestImg = imgs[imgs.length - 1] || imgs[0];
+            const thumb = (bestImg && (bestImg.url || bestImg.link)) || '';
+            const artistStr = (song.artists && Array.isArray(song.artists.primary))
+                ? song.artists.primary.map(a => a.name).join(', ')
+                : (song.primaryArtists || 'Artist');
+
+            return {
+                id: song.id ? `saavn_${song.id}` : undefined,
+                videoId: null,
+                streamUrl: streamUrl ? streamUrl.replace(/^http:/, 'https:') : null,
+                title: decodeHtmlEntities(song.name || song.title || ''),
+                author: decodeHtmlEntities(artistStr),
+                album: decodeHtmlEntities((song.album && song.album.name) || ''),
+                year: song.year ? String(song.year) : '',
+                format: 'M4A',
+                codec: '320 KBPS • DIRECT AUDIO',
+                duration: parseInt(song.duration || 210, 10) || 210,
+                thumb: thumb ? thumb.replace(/^http:/, 'https:') : '',
+                source: 'OCTAVE'
+            };
+        }).filter(t => t.title && t.streamUrl);
+
+        if (parsed.length > 0) return parsed;
+        throw new Error('no_streams');
+    });
+
+    try {
+        return await Promise.any(tasks);
+    } catch (e) {
+        return [];
+    }
+}
 
 async function querySingleSearchNode(ep, query, limit) {
     const url = ep.type === 'piped'
         ? `${ep.url}/search?q=${encodeURIComponent(query)}&filter=music_songs`
         : `${ep.url}/api/v1/search?q=${encodeURIComponent(query)}&type=video&fields=videoId,title,author,videoThumbnails,lengthSeconds`;
 
-    const d = await fetchJsonSafe(url, 2600);
+    const d = await fetchJsonSafe(url, 3200);
     if (ep.type === 'piped' && d && Array.isArray(d.items) && d.items.length > 0) {
         const parsed = d.items.slice(0, limit).map(item => {
             const vid = item.url ? item.url.replace('/watch?v=', '').split('&')[0] : null;
@@ -107,18 +244,27 @@ async function querySingleSearchNode(ep, query, limit) {
     throw new Error('empty');
 }
 
-// Parallel race across all Piped/Invidious nodes (resolves in ~300ms instead of 22s!)
 async function searchDirectNodes(query, limit = 15) {
     try {
-        return await Promise.any(SEARCH_ENDPOINTS.map(ep => querySingleSearchNode(ep, query, limit)));
+        return await Promise.any(LIVE_SEARCH_ENDPOINTS.slice(0, 10).map(ep => querySingleSearchNode(ep, query, limit)));
     } catch (e) {
         return [];
     }
 }
 
-async function resolveVideoIdViaProxy(proxyUrl) {
+async function resolveVideoIdViaAllOrigins(ytSearchUrl) {
+    const d = await fetchJsonSafe(`https://api.allorigins.win/get?url=${encodeURIComponent(ytSearchUrl)}`, 6000);
+    const html = d && d.contents;
+    if (typeof html === 'string') {
+        const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+        if (match && match[1]) return match[1];
+    }
+    throw new Error('no_vid');
+}
+
+async function resolveVideoIdViaTextProxy(proxyUrl) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const timer = setTimeout(() => ctrl.abort(), 6000);
     try {
         const res = await fetch(proxyUrl, { signal: ctrl.signal });
         clearTimeout(timer);
@@ -133,59 +279,74 @@ async function resolveVideoIdViaProxy(proxyUrl) {
     throw new Error('no_vid');
 }
 
-// Fast parallel videoId resolver when a track came from iTunes/metadata (videoId: null)
+// Bulletproof playback resolver: races Direct 320kbps Audio (Saavn) + Live Invidious/Piped + YT Proxies!
 window.resolveVideoIdForTrack = async (track) => {
     if (!track) return null;
-    if (track.videoId) return track.videoId;
+    if (track.streamUrl || track.videoId) return track.videoId || track.streamUrl;
 
     const cleanArtist = window.getPrimaryArtist(track.author || '');
     const cleanTitle = window.cleanTitleString(track.title || '');
-    const query = `${cleanArtist} ${cleanTitle} official audio`.trim();
-    const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+    const baseQuery = `${cleanTitle} ${cleanArtist}`.trim();
+    const ytQuery = `${cleanArtist} ${cleanTitle} official audio`.trim();
+    const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ytQuery)}`;
 
     const attempts = [
-        ...SEARCH_ENDPOINTS.map(ep =>
-            querySingleSearchNode(ep, query, 2).then(list => {
-                if (list && list[0] && list[0].videoId) return list[0].videoId;
+        // 1. Direct 320kbps MP4 audio stream (plays immediately in Chrome background!)
+        searchSaavnMirrors(baseQuery, 5).then(list => {
+            const targetNorm = normalizeDedupKey(cleanTitle, '').replace(/^::/, '');
+            const hit = list.find(s => normalizeDedupKey(s.title, '').includes(targetNorm) || targetNorm.includes(normalizeDedupKey(s.title, '').replace(/^::/, ''))) || list[0];
+            if (hit && hit.streamUrl) return { streamUrl: hit.streamUrl, thumb: hit.thumb, duration: hit.duration };
+            throw new Error('no_saavn');
+        }),
+        // 2. Live healthy Invidious & Piped videoId search
+        ...LIVE_SEARCH_ENDPOINTS.slice(0, 8).map(ep =>
+            querySingleSearchNode(ep, ytQuery, 2).then(list => {
+                if (list && list[0] && list[0].videoId) return { videoId: list[0].videoId, thumb: list[0].thumb };
                 throw new Error('empty');
             })
         ),
-        resolveVideoIdViaProxy(`https://corsproxy.io/?url=${encodeURIComponent(ytSearchUrl)}`),
-        resolveVideoIdViaProxy(`https://api.allorigins.win/raw?url=${encodeURIComponent(ytSearchUrl)}`),
-        resolveVideoIdViaProxy(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(ytSearchUrl)}`)
+        // 3. CORS-proxied YouTube HTML videoId extraction
+        resolveVideoIdViaAllOrigins(ytSearchUrl).then(videoId => ({ videoId })),
+        resolveVideoIdViaTextProxy(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(ytSearchUrl)}`).then(videoId => ({ videoId })),
+        resolveVideoIdViaTextProxy(`https://corsproxy.io/?url=${encodeURIComponent(ytSearchUrl)}`).then(videoId => ({ videoId }))
     ];
 
     try {
-        const vid = await Promise.any(attempts);
-        if (vid) {
-            track.videoId = vid;
-            if (!track.thumb) track.thumb = `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
-            return vid;
+        const winner = await Promise.any(attempts);
+        if (winner) {
+            if (winner.streamUrl) {
+                track.streamUrl = winner.streamUrl;
+                track.streamExpiresAt = Date.now() + 6 * 3600 * 1000;
+            }
+            if (winner.videoId) track.videoId = winner.videoId;
+            if (!track.thumb && winner.thumb) track.thumb = winner.thumb;
+            if (!track.thumb && track.videoId) track.thumb = `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`;
+            if (winner.duration && !track.duration) track.duration = winner.duration;
+            return track.videoId || track.streamUrl;
         }
     } catch (e) {}
 
     return null;
 };
 
-// ONE unified search function (original Tier 1 Piped/Invidious + Tier 2 iTunes Direct CORS)
+// ONE unified deduplicated search: races Saavn Direct 320kbps + Live Invidious/Piped + iTunes!
 window.performSearch = async (query) => {
     if (!query || !query.trim()) return [];
+    const q = query.trim();
     const mySession = ++window.searchSessionId;
 
-    // Tier 1: Direct Piped / Invidious search (returns playable videoIds immediately)
-    const directHits = await searchDirectNodes(query.trim(), 15);
-    if (mySession !== window.searchSessionId) return [];
-    if (directHits.length > 0) return directHits;
+    const [saavnHits, nodeHits, itunesData] = await Promise.all([
+        searchSaavnMirrors(q, 12),
+        searchDirectNodes(q, 12),
+        fetchJsonSafe(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=15`, 4000)
+    ]);
 
-    // Tier 2: iTunes Direct API (100% uptime native browser CORS; videoId resolves on play)
-    const itunes = await fetchJsonSafe(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(query.trim())}&entity=song&limit=20`,
-        4500
-    );
     if (mySession !== window.searchSessionId) return [];
-    if (itunes && Array.isArray(itunes.results) && itunes.results.length > 0) {
-        return itunes.results.map(item => ({
+
+    const itunesHits = (itunesData && Array.isArray(itunesData.results))
+        ? itunesData.results.map(item => ({
             videoId: null,
+            streamUrl: null,
             title: item.trackName,
             author: item.artistName,
             album: item.collectionName || '',
@@ -196,10 +357,11 @@ window.performSearch = async (query) => {
             thumb: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '500x500bb') : '',
             tags: item.primaryGenreName ? [item.primaryGenreName.toLowerCase()] : [],
             source: 'OCTAVE'
-        }));
-    }
+        }))
+        : [];
 
-    return [];
+    // Prioritize directly playable hits (Saavn 320kbps + Invidious/Piped videoIds) and deduplicate cleanly
+    return deduplicateTracks([...saavnHits, ...nodeHits, ...itunesHits]).slice(0, 20);
 };
 
 function renderExplorerTrackList(container, items, emptyMsg) {
