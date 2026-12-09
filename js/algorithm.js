@@ -381,8 +381,162 @@ async function runCandidateTournament(candidates, currentTrack, currentAudioFeat
 }
 
 // ============================================================
-// 5. MAIN AUTO-DJ ENGINE
+// 5. TASTE-LOCKED AUTO-DJ & OPEN-SOURCE DISCOVERY ENGINE
+// Zero Random Top-40 Leakage — Locked to Listener Graph & Audio Vectors
 // ============================================================
+
+window.calculateTrackScore = (track) => {
+    if (!track || !window.OCTAVE) return 0;
+    let score = 0;
+    const id = track.videoId || track.id || track.title;
+    const st = (window.OCTAVE.playStats && window.OCTAVE.playStats[id]) || null;
+    if (st) {
+        score += (st.completes || 0) * 6;
+        score += (st.manual || 0) * 4;
+        score -= (st.skips || 0) * 12;
+    }
+    if (window.OCTAVE.liked && (window.OCTAVE.liked[id] || Object.values(window.OCTAVE.liked).some(l => l.title === track.title))) {
+        score += 30;
+    }
+    if (track.audioFeatures) {
+        score += window.getZonePenalty(track.audioFeatures);
+    }
+    if (window.evaluateGraphAffinity) {
+        score += window.evaluateGraphAffinity(track.author, track.audioFeatures, track.tags || []);
+    }
+    return score;
+};
+
+// Harvest taste-locked candidates from MusicBrainz related tags, Audius, KEXP, and artist clusters
+async function harvestTasteLockedCandidates(currentTrack) {
+    const candidates = [];
+    const octave = window.OCTAVE || {};
+    const topArtists = (window.getTopTasteArtists ? window.getTopTasteArtists(4) : []);
+    const topTags = (window.getTopTasteTags ? window.getTopTasteTags(4) : []);
+
+    if (currentTrack && currentTrack.author) {
+        const cleanCurrentArtist = currentTrack.author.replace(/ - Topic$/i, '').trim();
+        if (cleanCurrentArtist && !topArtists.includes(cleanCurrentArtist.toLowerCase())) {
+            topArtists.unshift(cleanCurrentArtist);
+        }
+    }
+
+    // Extract tags from current track via MusicBrainz if taste tags are sparse
+    if (topTags.length === 0 && currentTrack && window.fetchMusicBrainzBundle) {
+        try {
+            const mb = await window.fetchMusicBrainzBundle(currentTrack);
+            if (mb && mb.tags && mb.tags.length > 0) {
+                topTags.push(...mb.tags.slice(0, 3));
+            }
+        } catch (e) {}
+    }
+
+    const activeTag = topTags[0] || 'electronic';
+    const seedArtist = topArtists[0] || (currentTrack ? currentTrack.author : 'Rival Consoles');
+
+    // Source 1: Audius Open Discovery API (Direct MP3 Streams, Genre/Artist Locked)
+    try {
+        const audiusQ = encodeURIComponent(topTags.length > 0 ? `${activeTag}` : seedArtist);
+        const r = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${audiusQ}&limit=15&app_name=octave_audio`);
+        if (r.ok) {
+            const d = await r.json();
+            const rows = d.data || [];
+            rows.forEach(item => {
+                if (item && item.id && item.title && item.duration >= 95 && item.duration <= 660) {
+                    candidates.push({
+                        id: `audius_${item.id}`,
+                        audiusId: item.id,
+                        streamUrl: `https://discoveryprovider.audius.co/v1/tracks/${item.id}/stream?app_name=octave_audio`,
+                        videoId: null,
+                        title: item.title,
+                        author: (item.user && item.user.name) || 'Audius Artist',
+                        album: item.genre || 'AUDIUS OPEN',
+                        year: item.release_date ? String(item.release_date).slice(0, 4) : '2024',
+                        format: 'MP3 320',
+                        codec: '320 KBPS • AUDIUS DIRECT',
+                        duration: item.duration || 220,
+                        durationMs: (item.duration || 220) * 1000,
+                        thumb: (item.artwork && (item.artwork['480x480'] || item.artwork['150x150'])) || '',
+                        tags: [item.genre || activeTag],
+                        source: 'AUDIUS'
+                    });
+                }
+            });
+        }
+    } catch (e) {}
+
+    // Source 2: MusicBrainz Tag-Matched Peer Artists -> iTunes Catalog (Strictly same scene, NEVER Top 40!)
+    try {
+        const mbArtistsRes = await fetch(`https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(`tag:"${activeTag}"`)}&limit=8&fmt=json`);
+        if (mbArtistsRes.ok) {
+            const mbData = await mbArtistsRes.json();
+            const peerArtists = (mbData.artists || [])
+                .map(a => a.name)
+                .filter(name => name && name.toLowerCase() !== String(seedArtist || '').toLowerCase())
+                .slice(0, 3);
+
+            for (const peer of peerArtists) {
+                try {
+                    const itRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(peer)}&entity=song&limit=4`);
+                    if (itRes.ok) {
+                        const itData = await itRes.json();
+                        (itData.results || []).forEach(item => {
+                            if (item.trackName && item.artistName) {
+                                candidates.push({
+                                    videoId: null,
+                                    title: item.trackName,
+                                    author: item.artistName,
+                                    album: item.collectionName || '',
+                                    year: item.releaseDate ? item.releaseDate.slice(0, 4) : '',
+                                    format: 'AAC',
+                                    codec: '256 KBPS • DIRECT RESOLVE',
+                                    duration: Math.round((item.trackTimeMillis || 210000) / 1000),
+                                    durationMs: item.trackTimeMillis || 210000,
+                                    thumb: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '500x500bb') : '',
+                                    tags: [activeTag, item.primaryGenreName || ''].filter(Boolean),
+                                    source: 'MB-PEER'
+                                });
+                            }
+                        });
+                    }
+                } catch (e) {}
+            }
+        }
+    } catch (e) {}
+
+    // Source 3: KEXP Human-Curated DJ Feed (only keep plays that match listener's tags/artists)
+    try {
+        const kexpRes = await fetch('https://api.kexp.org/v2/plays/?limit=25');
+        if (kexpRes.ok) {
+            const kexpData = await kexpRes.json();
+            const lowerTags = topTags.map(t => t.toLowerCase());
+            const lowerArtists = topArtists.map(a => a.toLowerCase());
+            (kexpData.results || []).forEach(play => {
+                if (!play.song || !play.artist) return;
+                const haystack = `${play.artist} ${play.album || ''} ${play.comment || ''}`.toLowerCase();
+                const isMatch = lowerArtists.some(a => haystack.includes(a)) || lowerTags.some(t => haystack.includes(t));
+                if (isMatch) {
+                    candidates.push({
+                        videoId: null,
+                        title: play.song,
+                        author: play.artist,
+                        album: play.album || 'KEXP CURATED',
+                        year: play.release_date ? play.release_date.slice(0, 4) : '',
+                        format: 'STREAM',
+                        codec: 'KEXP DJ SELECTION',
+                        duration: 240,
+                        durationMs: 240000,
+                        thumb: play.image_uri || '',
+                        tags: lowerTags.slice(0, 2),
+                        source: 'KEXP'
+                    });
+                }
+            });
+        }
+    } catch (e) {}
+
+    return candidates;
+}
 
 window.activeFetchPromise = null;
 
@@ -398,6 +552,7 @@ window.fetchAutoDjBatch = async () => {
             const currentIndex = octave.currentIndex;
 
             const currentTrack = currentIndex >= 0 ? queue[currentIndex] : (recentPlayed[0] || null);
+            if (window.setStatusBanner) window.setStatusBanner('AUTO-DJ // HARVESTING TASTE-LOCKED CANDIDATES...');
 
             const seedSet = [];
             if (currentTrack) seedSet.push(currentTrack);
@@ -412,81 +567,77 @@ window.fetchAutoDjBatch = async () => {
                 }
             }
 
-            let currentAudioFeatures = null;
-            if (currentTrack && currentTrack.rbId) {
-                const featMap = window.resolveAudioFeaturesBatch ? await window.resolveAudioFeaturesBatch([currentTrack.rbId]) : {};
+            let currentAudioFeatures = (currentTrack && currentTrack.audioFeatures) || null;
+            if (!currentAudioFeatures && currentTrack && currentTrack.rbId && window.resolveAudioFeaturesBatch) {
+                const featMap = await window.resolveAudioFeaturesBatch([currentTrack.rbId]);
                 currentAudioFeatures = featMap[currentTrack.rbId] || null;
             }
 
             let candidates = [];
             if (seedRbIds.length > 0 && window.resolveReccoCandidates) {
-                candidates = await window.resolveReccoCandidates(seedRbIds);
+                const rbCands = await window.resolveReccoCandidates(seedRbIds);
+                candidates.push(...rbCands);
             }
 
-            // CLEAN MUSIC SOURCE: If candidate seeds return few results, pull strictly from iTunes Top Songs RSS
-            if (candidates.length < 5) {
-                try {
-                    const r = await fetch(`https://itunes.apple.com/us/rss/topsongs/limit=50/json`);
-                    if (r.ok) {
-                        const d = await r.json();
-                        const entries = d.feed?.entry || [];
-                        for (const item of entries) {
-                            candidates.push({
-                                videoId: null,
-                                title: item['im:name']?.label || '',
-                                author: item['im:artist']?.label || '',
-                                thumb: item['im:image']?.[2]?.label || '',
-                                durationMs: 200000
-                            });
-                        }
-                    }
-                } catch (e) {}
+            // Always blend taste-locked open sources (Audius + MusicBrainz Peer Artists + KEXP) — NEVER Top 40 pop!
+            if (candidates.length < 10) {
+                const openCands = await harvestTasteLockedCandidates(currentTrack);
+                candidates.push(...openCands);
             }
 
             const rankedCandidates = await runCandidateTournament(candidates, currentTrack, currentAudioFeatures);
             const resolvedWinners = [];
 
             for (const winner of rankedCandidates) {
-                if (winner.videoId) {
+                if (winner.streamUrl || winner.videoId) {
                     resolvedWinners.push(winner);
                 } else {
-                    try {
-                        const searchResults = await window.performSearch(`${winner.title} ${winner.author || ''}`);
-                        if (searchResults && searchResults.length > 0) {
-                            const winnerTrack = searchResults[0];
-                            winnerTrack.rbId = winner.rbId;
-                            resolvedWinners.push(winnerTrack);
-                        }
-                    } catch (e) {}
+                    // Keep metadata ready; direct audio resolves seamlessly when queued/preloaded
+                    resolvedWinners.push(winner);
                 }
                 if (resolvedWinners.length >= 5) break;
             }
 
-            // FALLBACK PROTECTION: Populate from trending/daily recs if candidates yielded 0 winners
-            if (resolvedWinners.length === 0) {
-                const fallbacks = [...(window.OCTAVE.trendingData?.tracks || []), ...(window.OCTAVE.dailyRecs?.tracks || [])];
-                for (const fb of fallbacks) {
-                    if (fb && !resolvedWinners.some(w => w.title === fb.title) && !isSameSongVersion(currentTrack, fb)) {
-                        resolvedWinners.push(fb);
-                    }
-                    if (resolvedWinners.length >= 5) break;
-                }
-            }
-
             if (resolvedWinners.length > 0 && window.OCTAVE && Array.isArray(window.OCTAVE.queue)) {
-                const filteredWinners = resolvedWinners.filter(w => !window.OCTAVE.queue.some(q => (q.videoId && w.videoId && q.videoId === w.videoId) || (q.title && w.title && q.title.toLowerCase().trim() === w.title.toLowerCase().trim())));
-                window.OCTAVE.queue.push(...filteredWinners.map(w => ({
-                    videoId: w.videoId || null,
-                    rbId: w.rbId || null,
-                    title: w.title,
-                    author: w.author,
-                    thumb: w.videoId ? `https://i.ytimg.com/vi/${w.videoId}/hqdefault.jpg` : (w.thumb || '')
-                })));
+                const filteredWinners = resolvedWinners.filter(w =>
+                    !window.OCTAVE.queue.some(q =>
+                        (q.videoId && w.videoId && q.videoId === w.videoId) ||
+                        (q.title && w.title && q.title.toLowerCase().trim() === w.title.toLowerCase().trim())
+                    )
+                );
+
+                filteredWinners.forEach(w => {
+                    window.OCTAVE.queue.push({
+                        id: w.id || `dj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                        videoId: w.videoId || null,
+                        rbId: w.rbId || null,
+                        streamUrl: w.streamUrl || null,
+                        title: w.title,
+                        author: w.author || 'Unknown Artist',
+                        album: w.album || 'AUTO-DJ SELECTION',
+                        year: w.year || '',
+                        format: w.format || 'FLAC',
+                        codec: w.codec || 'AUTO-DJ // TASTE MATCH',
+                        duration: w.duration || Math.round((w.durationMs || 225000) / 1000),
+                        thumb: w.thumb || (w.videoId ? `https://i.ytimg.com/vi/${w.videoId}/hqdefault.jpg` : ''),
+                        tags: w.tags || [],
+                        source: w.source || 'AUTO-DJ'
+                    });
+                });
+
                 if (typeof window.saveCache === 'function') window.saveCache();
+                if (typeof window.renderQueue === 'function') window.renderQueue();
+                if (window.setStatusBanner) {
+                    window.setStatusBanner(`AUTO-DJ // QUEUED ${filteredWinners.length} TASTE-MATCHED TRACKS`);
+                }
+            } else if (window.setStatusBanner) {
+                window.setStatusBanner('AUTO-DJ // NO NEW CANDIDATES PASSED SKIP-ZONE & TASTE FILTER');
             }
 
+            return resolvedWinners;
         } catch (e) {
-            console.warn("Octave Alg Engine Error", e);
+            console.warn('Octave Alg Engine Error', e);
+            return [];
         } finally {
             window.activeFetchPromise = null;
         }
@@ -495,223 +646,111 @@ window.fetchAutoDjBatch = async () => {
     return window.activeFetchPromise;
 };
 
-setTimeout(() => {
-    if (window.playTrackByIndex) {
-        const originalPlayTrackByIndex = window.playTrackByIndex;
-        window.playTrackByIndex = (index) => {
-            originalPlayTrackByIndex(index);
-            if (window.OCTAVE && window.OCTAVE.queue && (window.OCTAVE.queue.length - index <= 2)) {
-                setTimeout(() => window.fetchAutoDjBatch(), 200);
-            }
-        };
+// ============================================================
+// 6. GENRENATOR "SURPRISE ME" DISCOVERY ENGINE
+// Queries Genrenator -> Audius + Archive.org FMA + Openverse Audio
+// ============================================================
+
+window.runSurpriseMe = async () => {
+    if (window.setStatusBanner) window.setStatusBanner('SURPRISE ME // QUERYING GENRENATOR...');
+    let genre = 'ambient techno';
+
+    try {
+        const res = await fetch('https://binaryjazz.us/wp-json/genrenator/v1/genre/');
+        if (res.ok) {
+            const g = await res.json();
+            if (typeof g === 'string' && g.trim()) genre = g.trim();
+        }
+    } catch (e) {
+        const fallbackGenres = ['dub techno', 'microhouse', 'krautrock', 'modular ambient', 'glitch hop', 'berlin school', 'minimal synth', 'leftfield bass'];
+        genre = fallbackGenres[Math.floor(Math.random() * fallbackGenres.length)];
     }
-}, 500);
+
+    if (window.setStatusBanner) window.setStatusBanner(`SURPRISE ME // GENRE: ${genre.toUpperCase()} — SCANNING OPEN CATALOGS...`);
+
+    const discovered = [];
+
+    // 1. Audius Direct Streams
+    try {
+        const r = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(genre)}&limit=6&app_name=octave_audio`);
+        if (r.ok) {
+            const d = await r.json();
+            (d.data || []).forEach(item => {
+                if (item && item.id && item.title) {
+                    discovered.push({
+                        id: `audius_${item.id}`,
+                        streamUrl: `https://discoveryprovider.audius.co/v1/tracks/${item.id}/stream?app_name=octave_audio`,
+                        videoId: null,
+                        title: item.title,
+                        author: (item.user && item.user.name) || 'Audius Artist',
+                        album: genre.toUpperCase(),
+                        year: item.release_date ? String(item.release_date).slice(0, 4) : '2024',
+                        format: 'MP3',
+                        codec: '320 KBPS • AUDIUS',
+                        duration: item.duration || 210,
+                        thumb: (item.artwork && item.artwork['480x480']) || '',
+                        tags: [genre],
+                        source: 'AUDIUS'
+                    });
+                }
+            });
+        }
+    } catch (e) {}
+
+    // 2. Openverse CC Audio
+    try {
+        const r = await fetch(`https://api.openverse.org/v1/audio/?q=${encodeURIComponent(genre)}&page_size=5`);
+        if (r.ok) {
+            const d = await r.json();
+            (d.results || []).forEach(item => {
+                if (item && item.url && item.title) {
+                    discovered.push({
+                        id: `ov_${item.id}`,
+                        streamUrl: item.url,
+                        videoId: null,
+                        title: item.title,
+                        author: item.creator || 'Openverse CC',
+                        album: `${genre.toUpperCase()} // CC`,
+                        year: 'CC',
+                        format: (item.filetype || 'OGG').toUpperCase().slice(0, 4),
+                        codec: `OPENVERSE // ${(item.license || 'CC').toUpperCase()}`,
+                        duration: item.duration ? Math.round(item.duration / 1000) : 180,
+                        thumb: item.thumbnail || '',
+                        tags: [genre],
+                        source: 'OPENVERSE'
+                    });
+                }
+            });
+        }
+    } catch (e) {}
+
+    if (discovered.length > 0 && window.OCTAVE) {
+        const insertAt = window.OCTAVE.queue.length;
+        window.OCTAVE.queue.push(...discovered.slice(0, 8));
+        if (typeof window.saveCache === 'function') window.saveCache();
+        if (typeof window.renderQueue === 'function') window.renderQueue();
+        if (typeof window.playTrackByIndex === 'function') window.playTrackByIndex(insertAt);
+        if (window.setStatusBanner) {
+            window.setStatusBanner(`SURPRISE ME // LOADED ${Math.min(8, discovered.length)} TRACKS IN [${genre.toUpperCase()}]`);
+        }
+    } else if (window.setStatusBanner) {
+        window.setStatusBanner(`SURPRISE ME // NO DIRECT STREAMS FOR [${genre.toUpperCase()}], RUNNING AUTO-DJ`);
+        window.fetchAutoDjBatch();
+    }
+};
 
 window.generateDiscoverMix = async () => {
-    if (window.OCTAVE) {
-        window.OCTAVE.queue = [];
-        window.OCTAVE.currentIndex = -1;
-    }
     await window.fetchAutoDjBatch();
-    if (window.OCTAVE && window.OCTAVE.queue && window.OCTAVE.queue.length > 0) {
-        window.playTrackByIndex(0);
-    }
-};
-
-// --- DAILY RECOMMENDATIONS WITH FALLBACK ---
-window.fetchDailyRecommendations = async () => {
-    if (!window.OCTAVE) return;
-    const now = Date.now();
-    const FIVE_DAYS = 5 * 24 * 60 * 60 * 1000;
-
-    if (window.OCTAVE.dailyRecs && window.OCTAVE.dailyRecs.tracks && window.OCTAVE.dailyRecs.tracks.length > 0) {
-        const usesBadThumbs = window.OCTAVE.dailyRecs.tracks.some(t => t.thumb && !t.thumb.includes('ytimg.com'));
-        if (!usesBadThumbs && (now - window.OCTAVE.dailyRecs.timestamp < FIVE_DAYS)) return;
-    }
-
-    const allKnown = [...Object.values(window.OCTAVE.liked || {}), ...(window.OCTAVE.recentPlayed || [])];
-    let candidateList = [];
-
-    if (allKnown.length > 0 && window.resolveReccoCandidates) {
-        const seed = allKnown[Math.floor(Math.random() * allKnown.length)];
-        const rbId = seed.rbId || (window.resolveTrackToRbId ? await window.resolveTrackToRbId(seed) : null);
-        if (rbId) candidateList = await window.resolveReccoCandidates([rbId]);
-    }
-
-    if (candidateList.length === 0) {
-        try {
-            const r = await fetch(`https://itunes.apple.com/us/rss/topsongs/limit=20/json`);
-            if (r.ok) {
-                const d = await r.json();
-                const entries = d.feed?.entry || [];
-                candidateList = entries.map(v => ({
-                    videoId: null,
-                    title: v['im:name']?.label || '',
-                    author: v['im:artist']?.label || '',
-                    durationMs: 200000
-                }));
-            }
-        } catch(e) {}
-    }
-
-    const ranked = await runCandidateTournament(candidateList, null, null);
-    const resolvedRecs = [];
-
-    for (const item of ranked.slice(0, 10)) {
-        if (item.videoId) {
-            resolvedRecs.push(item);
-        } else {
-            try {
-                const res = await window.performSearch(`${item.title} ${item.author || ''}`);
-                if (res && res.length > 0) resolvedRecs.push(res[0]);
-            } catch (e) {}
-        }
-    }
-
-    if (resolvedRecs.length > 0) {
-        window.OCTAVE.dailyRecs = {
-            timestamp: now,
-            tracks: resolvedRecs.map(rec => ({
-                videoId: rec.videoId,
-                title: rec.title,
-                author: rec.author,
-                thumb: rec.videoId ? `https://i.ytimg.com/vi/${rec.videoId}/hqdefault.jpg` : (rec.thumb || '')
-            }))
-        };
-        if (typeof window.saveCache === 'function') window.saveCache();
-        const activeTab = document.querySelector('.nav-item.active');
-        if (activeTab && activeTab.getAttribute('data-tab') === 'home' && typeof window.renderHome === 'function') {
-            window.renderHome();
-        }
-    }
-};
-
-// --- TRENDING MUSIC CHARTS ---
-window.fetchTrendingMusic = async (forceRefresh = false) => {
-    const trendingGrid = document.getElementById('home-trending-grid');
-    if (!trendingGrid) return;
-
-    const now = Date.now();
-    const SIX_HOURS = 6 * 60 * 60 * 1000;
-
-    // Purge legacy cache containing YouTube videoIds or expired timestamps
-    if (!forceRefresh && window.OCTAVE && window.OCTAVE.trendingData && Array.isArray(window.OCTAVE.trendingData.tracks) && window.OCTAVE.trendingData.tracks.length > 0) {
-        const tracks = window.OCTAVE.trendingData.tracks;
-        const isLegacyCache = tracks.some(t => t.videoId !== null && t.videoId !== undefined);
-        
-        if (!isLegacyCache && (now - window.OCTAVE.trendingData.timestamp < SIX_HOURS)) {
-            if (typeof window.renderTrendingTracks === 'function') {
-                window.renderTrendingTracks(tracks, trendingGrid);
-            }
-            return;
-        }
-    }
-
-    trendingGrid.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px; padding-bottom: 20px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading charts...</div>';
-
-    // 1. iTunes RSS Feed (Top 50 Songs - 100% Verified Clean Music Chart)
-    try {
-        const r = await fetch(`https://itunes.apple.com/us/rss/topsongs/limit=50/json`);
-        if (r.ok) {
-            const d = await r.json();
-            const entries = d.feed?.entry || [];
-            if (entries.length > 0) {
-                const newTracks = entries.map(item => ({
-                    videoId: null,
-                    title: item['im:name']?.label || '',
-                    author: item['im:artist']?.label || '',
-                    thumb: item['im:image']?.[2]?.label || item['im:image']?.[0]?.label || ''
-                })).filter(t => t.title && t.author);
-
-                if (newTracks.length > 0 && window.OCTAVE) {
-                    window.OCTAVE.trendingData = {
-                        timestamp: now,
-                        tracks: newTracks
-                    };
-                    if (typeof window.saveCache === 'function') window.saveCache();
-                    if (typeof window.renderTrendingTracks === 'function') {
-                        window.renderTrendingTracks(newTracks, trendingGrid);
-                    }
-                    return;
-                }
-            }
-        }
-    } catch(e) {}
-
-    // 2. Apple Marketing Tools RSS Fallback
-    try {
-        const r = await fetch(`https://rss.marketingtools.apple.com/api/v2/us/music/most-played/50/songs.json`);
-        if (r.ok) {
-            const d = await r.json();
-            if (d.feed && d.feed.results && d.feed.results.length > 0) {
-                const newTracks = d.feed.results.map(item => ({
-                    videoId: null,
-                    title: item.name,
-                    author: item.artistName,
-                    thumb: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '300x300bb') : ''
-                }));
-
-                if (newTracks.length > 0 && window.OCTAVE) {
-                    window.OCTAVE.trendingData = {
-                        timestamp: now,
-                        tracks: newTracks
-                    };
-                    if (typeof window.saveCache === 'function') window.saveCache();
-                    if (typeof window.renderTrendingTracks === 'function') {
-                        window.renderTrendingTracks(newTracks, trendingGrid);
-                    }
-                    return;
-                }
-            }
-        }
-    } catch(e) {}
-
-    trendingGrid.innerHTML = '<div class="empty-state-text">Failed to load charts.</div>';
-};
-
-window.renderTrendingTracks = (tracks, container) => {
-    if (!container) return;
-    container.innerHTML = '';
-    tracks.forEach(track => {
-        const el = document.createElement('div');
-        el.className = 'square-card';
-        el.innerHTML = `<div class="card-art shadow-heavy" style="background-image: url('${track.thumb}'); background-size: cover;"></div><div class="card-title">${window.escapeHTML(track.title)}</div>`;
-
-        el.addEventListener('click', async () => {
-            if (!track.videoId) {
-                el.style.opacity = '0.5';
-                const query = `${track.author} ${track.title} audio`;
-                const results = await window.performSearch(query);
-                el.style.opacity = '1';
-
-                if (results && results.length > 0) {
-                    track.videoId = results[0].videoId;
-                    if (typeof window.saveCache === 'function') window.saveCache();
-                    if (typeof window.playTrack === 'function') window.playTrack(track);
-                } else {
-                    alert("Could not find an audio stream for this track.");
-                }
-            } else {
-                if (typeof window.playTrack === 'function') window.playTrack(track);
-            }
-        });
-
-        container.appendChild(el);
-    });
 };
 
 window.smartShufflePlaylist = (plName) => {
     if (!window.OCTAVE || !window.OCTAVE.playlists) return;
     const pl = window.OCTAVE.playlists[plName];
     if (pl && pl.length > 0) {
-        let sorted = [...pl].sort((a, b) => {
-            const countA = (window.OCTAVE.playStats && window.OCTAVE.playStats[a.videoId]) ? window.OCTAVE.playStats[a.videoId].plays : 0;
-            const countB = (window.OCTAVE.playStats && window.OCTAVE.playStats[b.videoId]) ? window.OCTAVE.playStats[b.videoId].plays : 0;
-            if (countB !== countA) return countB - countA;
-            return 0.5 - Math.random();
-        });
+        const sorted = [...pl].sort((a, b) => window.calculateTrackScore(b) - window.calculateTrackScore(a));
         window.OCTAVE.queue = sorted;
         window.OCTAVE.isNextTrackManual = true;
+        if (typeof window.renderQueue === 'function') window.renderQueue();
         if (typeof window.playTrackByIndex === 'function') window.playTrackByIndex(0);
     }
 };
